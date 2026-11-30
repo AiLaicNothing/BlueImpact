@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using Unity.Cinemachine;
 
+public enum PuzzleResult { None, Progress, Solved, Failed }
+
 public class PuzzleReceiver : MonoBehaviour
 {
     [System.Serializable]
@@ -36,11 +38,64 @@ public class PuzzleReceiver : MonoBehaviour
     [Header("Fallo y Cooldown")]
     [SerializeField] private float failCooldownDuration = 3f;
 
+    [Header("Feedback del resultado (sirve para palancas y placas)")]
+    [Tooltip("Desde donde suenan los sonidos. Vacío = este objeto.")]
+    [SerializeField] private Transform feedbackPoint;
+    [SerializeField] private AudioClip progressClip;   // una parte correcta (engranaje)
+    [SerializeField] private AudioClip solvedClip;     // mecanismo activado
+    [SerializeField] private AudioClip failClip;       // combinación incorrecta
+    [SerializeField] private CinemachineImpulseSource impulseSource;
+    [SerializeField] private float solvedShake = 0.8f;
+    [SerializeField] private float failShake = 0.5f;
+    [SerializeField] private bool gamepadRumble = true;
+    [SerializeField] private bool showToasts = true;
+    [SerializeField] private string solvedMessage = "¡Mecanismo activado!";
+    [SerializeField] private string failMessage = "Combinación incorrecta...";
+    [SerializeField] private string progressFormat = "Mecanismo {0}/{1}";
+
+    private int _lastProgress;
+
     private readonly List<IActivator> _activators = new();
     private readonly List<Lever> _levers = new();
     private bool _currentState = false;
 
     public bool IsActive => _currentState;
+
+    // Resultado de la ultima evaluacion
+    public PuzzleResult LastResult { get; private set; } = PuzzleResult.None;
+    public float FailCooldown => failCooldownDuration;
+
+    /// <summary>Cuantas condiciones "activar" se cumplen y cuantas hay en total (para el aviso "Mecanismo 2/3").</summary>
+    public void GetProgress(out int done, out int total)
+    {
+        done = 0;
+        total = 0;
+
+        if (requirements.Count > 0)
+        {
+            foreach (var req in requirements)
+            {
+                if (req.activatorObject == null || !req.requiredState) continue;
+                total++;
+                var a = req.activatorObject.GetComponent<IActivator>();
+                if (a != null && a.IsActive) done++;
+            }
+            return;
+        }
+
+        if (logicMode == LogicMode.AND)
+        {
+            total = _activators.Count;
+            foreach (var a in _activators)
+                if (a.IsActive) done++;
+        }
+        else
+        {
+            // OR / TOGGLE: basta con uno
+            total = 1;
+            done = _activators.Exists(a => a.IsActive) ? 1 : 0;
+        }
+    }
 
     private void Awake()
     {
@@ -95,6 +150,19 @@ public class PuzzleReceiver : MonoBehaviour
 
     public void Evaluate()
     {
+        bool wasSolved = _currentState;
+
+        EvaluateInternal();
+
+        // Ya estaba resuelto: no repetir feedback (en el modo legacy puede desactivarse)
+        if (wasSolved) return;
+
+        PlayResultFeedback(LastResult);
+    }
+
+    private void EvaluateInternal()
+    {
+        LastResult = PuzzleResult.Progress;
 
         if (_currentState && requirements.Count > 0) return;
         // ── ADVANCED REQUIREMENTS ──────────────────────────────────────────
@@ -133,6 +201,7 @@ public class PuzzleReceiver : MonoBehaviour
                     if (current == true && required == false)
                     {
                         Debug.Log($"[PuzzleReceiver] FALLO INMEDIATO -> {req.activatorObject.name} activa sin ser requerida");
+                        LastResult = PuzzleResult.Failed;
                         TriggerFail();
                         return;
                     }
@@ -165,6 +234,7 @@ public class PuzzleReceiver : MonoBehaviour
                         door.Toggle();
                     }
                 }
+                LastResult = PuzzleResult.Solved;   // cada palanca mueve la puerta: feedback de mecanismo
                 TriggerCamera();
                 return;
             }
@@ -180,7 +250,11 @@ public class PuzzleReceiver : MonoBehaviour
             _currentState = shouldBeActive;
             ApplyTargets();
 
-            if (_currentState) TriggerCamera();
+            if (_currentState)
+            {
+                LastResult = PuzzleResult.Solved;
+                TriggerCamera();
+            }
         }
     }
 
@@ -191,6 +265,7 @@ public class PuzzleReceiver : MonoBehaviour
         if (_currentState) return;
 
         _currentState = true;
+        LastResult = PuzzleResult.Solved;
 
         Debug.Log("[PuzzleReceiver] Puzzle solved!");
 
@@ -221,6 +296,44 @@ public class PuzzleReceiver : MonoBehaviour
         StartCoroutine(FailRoutine());
     }
 
+    // ── FEEDBACK ──────────────────────────────────────────────────────────
+
+    private void PlayResultFeedback(PuzzleResult result)
+    {
+        Vector3 pos = feedbackPoint != null ? feedbackPoint.position : transform.position;
+
+        switch (result)
+        {
+            case PuzzleResult.Solved:
+                _lastProgress = 0;
+                PuzzleFeedback.Play(solvedClip, pos);
+                PuzzleFeedback.Shake(impulseSource, solvedShake);
+                if (gamepadRumble) PuzzleFeedback.Rumble(0.8f, 0.6f, 0.4f);
+                if (showToasts) PuzzleFeedback.Toast(solvedMessage);
+                break;
+
+            case PuzzleResult.Failed:
+                _lastProgress = 0;
+                PuzzleFeedback.Play(failClip, pos);
+                PuzzleFeedback.Shake(impulseSource, failShake);
+                if (gamepadRumble) PuzzleFeedback.Rumble(1f, 0.2f, 0.3f);
+                if (showToasts) PuzzleFeedback.Toast(failMessage);
+                break;
+
+            case PuzzleResult.Progress:
+                GetProgress(out int done, out int total);
+
+                // Solo cuando avanza (no al quitar una placa o bajar una palanca)
+                if (done > _lastProgress)
+                {
+                    PuzzleFeedback.Play(progressClip, pos);
+                    if (showToasts && total > 1) PuzzleFeedback.Toast(string.Format(progressFormat, done, total));
+                }
+                _lastProgress = done;
+                break;
+        }
+    }
+
     private IEnumerator FailRoutine()
     {
         // 1. Bloquear todas las palancas
@@ -229,7 +342,10 @@ public class PuzzleReceiver : MonoBehaviour
 
         // 2. Resetear estado visual y lógico de cada palanca
         foreach (var lever in _levers)
+        {
+            lever.FlashFail(failCooldownDuration);
             lever.ResetState();
+        }
 
         // 3. Esperar cooldown
         yield return new WaitForSeconds(failCooldownDuration);

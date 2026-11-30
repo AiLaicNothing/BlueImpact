@@ -1,5 +1,6 @@
+﻿using System.Collections;
 using UnityEngine;
-using UnityEngine.UIElements;
+using Unity.Cinemachine;
 
 public class PuzzleDoor : PuzzleBase
 {
@@ -9,19 +10,32 @@ public class PuzzleDoor : PuzzleBase
     public MoveAxis axis = MoveAxis.Y;
     public float moveDistance = 3f;
     public float moveSpeed = 2f;
-    public bool startsOpen = false; 
+    public bool startsOpen = false;
+    [Tooltip("Espera antes de moverse (da tiempo a que la cámara del evento llegue).")]
+    [SerializeField] private float startDelay = 0.3f;
+    [Tooltip("Arranca y frena suave en vez de moverse a velocidad constante.")]
+    [SerializeField] private bool easeMovement = true;
 
     [Header("Audio")]
     public AudioSource audioSource;
-    public AudioClip openClip;
-    public AudioClip closeClip;
+    public AudioClip openClip;                          // al empezar a abrir
+    public AudioClip closeClip;                         // al empezar a cerrar
+    [Tooltip("Arrastre de piedra mientras se mueve. Usa el AudioSource (en loop).")]
+    [SerializeField] private AudioClip moveLoopClip;
+    [Tooltip("Golpe al llegar al final.")]
+    [SerializeField] private AudioClip stopClip;
+
+    [Header("Sacudida, vibración y polvo")]
+    [SerializeField] private CinemachineImpulseSource impulseSource;
+    [SerializeField] private float startShake = 0.3f;
+    [SerializeField] private float stopShake = 0.6f;
+    [SerializeField] private bool gamepadRumble = true;
+    [Tooltip("Partículas de polvo opcionales (se reproducen al empezar y al terminar).")]
+    [SerializeField] private ParticleSystem dustParticles;
 
     private Vector3 _closedPosition;
     private Vector3 _openPosition;
-    private Vector3 _targetPosition;
-
-    private bool _isMoving = false;
-
+    private Coroutine _moveRoutine;
     private bool _isOpen;
 
     private void Awake()
@@ -46,78 +60,96 @@ public class PuzzleDoor : PuzzleBase
             _openPosition = _closedPosition + direction * moveDistance;
             _isOpen = false;
         }
-
-        _targetPosition = transform.position;
     }
 
-    private void Update()
+    private void ApplyState(bool open, bool playFeedback)
     {
-        if (!_isMoving) return;
-
-        transform.position = Vector3.MoveTowards(
-            transform.position,
-            _targetPosition,
-            moveSpeed * Time.deltaTime);
-
-        Debug.Log($"[PuzzleDoor] Moviendo puerta -> {transform.position}");
-
-        if (Vector3.Distance(transform.position, _targetPosition) < 0.001f)
-        {
-            transform.position = _targetPosition;
-
-            _isMoving = false;
-
-            Debug.Log("[PuzzleDoor] Movimiento completado");
-        }
+        if (_moveRoutine != null) StopCoroutine(_moveRoutine);
+        _moveRoutine = StartCoroutine(MoveRoutine(open ? _openPosition : _closedPosition, open, playFeedback));
     }
 
-    private void ApplyState(bool open, bool playAudio)
+    private IEnumerator MoveRoutine(Vector3 target, bool opening, bool playFeedback)
     {
-        Debug.Log($"[PuzzleDoor] ApplyState -> Open = {open}");
+        if (startDelay > 0f) yield return new WaitForSeconds(startDelay);
 
-        _targetPosition = open ? _openPosition : _closedPosition;
+        Vector3 from = transform.position;
+        float distance = Vector3.Distance(from, target);
+        float duration = moveSpeed > 0f ? distance / moveSpeed : 0f;
 
-        _isMoving = true;
-
-        if (!playAudio) return;
-
-        if (open)
+        if (playFeedback)
         {
-            Debug.Log("[PuzzleDoor] Reproduciendo sonido OPEN");
-            audioSource?.PlayOneShot(openClip);
+            PuzzleFeedback.Play(opening ? openClip : closeClip, transform.position, audioSource);
+            PuzzleFeedback.Shake(impulseSource, startShake);
+            if (gamepadRumble) PuzzleFeedback.Rumble(0.3f, 0.1f, Mathf.Min(duration, 1.5f));
+            if (dustParticles != null) dustParticles.Play();
+            StartMoveLoop();
         }
-        else
+
+        float t = 0f;
+        while (t < duration)
         {
-            Debug.Log("[PuzzleDoor] Reproduciendo sonido CLOSE");
-            audioSource?.PlayOneShot(closeClip);
+            t += Time.deltaTime;
+            float k = Mathf.Clamp01(t / duration);
+            if (easeMovement) k = Mathf.SmoothStep(0f, 1f, k);
+            transform.position = Vector3.LerpUnclamped(from, target, k);
+            yield return null;
         }
+
+        transform.position = target;
+
+        if (playFeedback)
+        {
+            StopMoveLoop();
+            PuzzleFeedback.Play(stopClip, transform.position, audioSource);
+            PuzzleFeedback.Shake(impulseSource, stopShake);
+            if (gamepadRumble) PuzzleFeedback.Rumble(0.7f, 0.4f, 0.2f);
+            if (dustParticles != null) dustParticles.Play();
+        }
+
+        _moveRoutine = null;
+    }
+
+    private void StartMoveLoop()
+    {
+        if (audioSource == null || moveLoopClip == null) return;
+
+        audioSource.clip = moveLoopClip;
+        audioSource.loop = true;
+        audioSource.Play();
+    }
+
+    private void StopMoveLoop()
+    {
+        if (audioSource == null || moveLoopClip == null) return;
+        if (audioSource.clip == moveLoopClip) audioSource.Stop();
+        audioSource.loop = false;
     }
 
     public void RestoreState(bool open)
     {
         _isOpen = open;
-        _isMoving = false;
 
-        _targetPosition = open? _openPosition : _closedPosition;
+        if (_moveRoutine != null)
+        {
+            StopCoroutine(_moveRoutine);
+            _moveRoutine = null;
+        }
+        StopMoveLoop();
 
         // Instantly restore the correct position.
-        transform.position = _targetPosition;
+        transform.position = open ? _openPosition : _closedPosition;
     }
+
     public void Toggle()
     {
-        if (_isOpen)
-        {
-            Deactivate();
-        }
-        else
-        {
-            Activate();
-        }
+        if (_isOpen) Deactivate();
+        else Activate();
     }
 
     public override void Activate()
     {
         if (_isOpen) return;
+
         _isOpen = true;
         ApplyState(true, true);
     }
@@ -125,6 +157,7 @@ public class PuzzleDoor : PuzzleBase
     public override void Deactivate()
     {
         if (!_isOpen) return;
+
         _isOpen = false;
         ApplyState(false, true);
     }

@@ -104,37 +104,37 @@ public class MenuSettingsUI : MonoBehaviour
 
     private (string label, string action, int binding)[] GetKeyboardKeybinds() => new[]
     {
-        ("Adelante",    "Player/Move",     1),
-        ("Izquierda",   "Player/Move",     3),
-        ("Atrás",       "Player/Move",     2),
-        ("Derecha",     "Player/Move",     4),
-        ("Atacar",      "Player/Attack",   0),
-        ("Melee",       "Player/OnMelee",  0),
-        ("Saltar",      "Player/Jump",     0),
-        ("Dash",        "Player/Dash",     0),
-        ("Interactuar", "Player/Interact", 0),
-        ("Fijar Objetivo", "Player/LockOnTarget", 0),
+        ("Adelante",         "Player/Move",         1),
+        ("Atrás",            "Player/Move",         2),
+        ("Izquierda",        "Player/Move",         3),
+        ("Derecha",          "Player/Move",         4),
+        ("Atacar",           "Player/Attack",       0),
+        ("Apuntar",          "Player/Aim",          0),
+        ("Saltar",           "Player/Jump",         0),
+        ("Dash",             "Player/Dash",         0),
+        ("Interactuar",      "Player/Interact",     0),
+        ("Fijar Objetivo",   "Player/LockOnTarget", 0),
         ("Cambiar Objetivo", "Player/ScrollTarget", 0),
-        ("Pausa",       "Pause", 0),
-        ("Abrir Inventario", "Player/Journal", 0),
-        ("Skill 1",     "Player/Skill1",   0),
-        ("Skill 2",     "Player/Skill2",   0),
+        ("Skill 1",          "Player/Skill1",       0),
+        ("Skill 2",          "Player/Skill2",       0),
+        ("Abrir Inventario", "Player/Journal",      0),
+        ("Pausa",            "Player/Pause",        0),
     };
 
     private (string label, string action, int binding)[] GetGamepadKeybinds() => new[]
     {
-        ("Movimiento",  "Player/Move",     5),
-        ("Atacar",      "Player/Attack",   1),
-        ("Melee",       "Player/OnMelee",  1),
-        ("Saltar",      "Player/Jump",     1),
-        ("Dash",        "Player/Dash",     1),
-        ("Interactuar", "Player/Interact", 1),
-        ("Fijar Objetivo", "Player/LockOnTarget", 1),
+        ("Movimiento",       "Player/Move",         5),
+        ("Atacar",           "Player/Attack",       1),
+        ("Apuntar",          "Player/Aim",          1),
+        ("Saltar",           "Player/Jump",         1),
+        ("Dash",             "Player/Dash",         1),
+        ("Interactuar",      "Player/Interact",     1),
+        ("Fijar Objetivo",   "Player/LockOnTarget", 1),
         ("Cambiar Objetivo", "Player/ScrollTarget", 1),
-        ("Pausa",       "Pause", 1),
-        ("Abrir Inventario", "Player/Journal", 1),
-        ("Skill 1",     "Player/Skill1",   1),
-        ("Skill 2",     "Player/Skill2",   1),
+        ("Skill 1",          "Player/Skill1",       1),
+        ("Skill 2",          "Player/Skill2",       1),
+        ("Abrir Inventario", "Player/Journal",      1),
+        ("Pausa",            "Player/Pause",        1),
     };
 
     private void OnResetKeybindsClicked()
@@ -199,11 +199,19 @@ public class MenuSettingsUI : MonoBehaviour
 
         if (resolutionDropdown != null)
         {
-            var resolutions = settingsManager.GetAvailableResolutions();
-            resolutionDropdown.options.Clear();
+            // Misma lista que usa SettingsManager.SetResolution (sin duplicados por Hz)
+            var resolutions = settingsManager.GetBestResolutions();
+            resolutionDropdown.ClearOptions();
             for (int i = 0; i < resolutions.Length; i++)
                 resolutionDropdown.options.Add(new TMP_Dropdown.OptionData(settingsManager.GetResolutionString(i)));
-            resolutionDropdown.SetValueWithoutNotify(s.video.resolutionIndex);
+
+            int index = s.video.resolutionIndex;
+            if (index < 0 || index >= resolutions.Length)
+                index = settingsManager.GetCurrentResolutionIndex();
+
+            resolutionDropdown.SetValueWithoutNotify(Mathf.Clamp(index, 0, Mathf.Max(0, resolutions.Length - 1)));
+            // SetValueWithoutNotify no actualiza el texto si el indice no cambia ("OPCION A")
+            resolutionDropdown.RefreshShownValue();
             resolutionDropdown.onValueChanged.RemoveAllListeners();
             resolutionDropdown.onValueChanged.AddListener(i => settingsManager.SetResolution(i));
         }

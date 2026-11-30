@@ -488,19 +488,19 @@ Shader "BlueImpact/Toon Water"
                 // Canales abiertos muy oscuros; manchas luminosas solo en algunas zonas.
                 half3 deep = _MagicDeep.rgb * lerp(0.35h, 1.25h, patches)
                            + _MagicShallow.rgb * patchLight * 0.3h;
-                half3 magic = lerp(deep, _MagicShallow.rgb * 0.7h, shore) * _MagicGlow;
+                half3 magic = lerp(deep, _MagicShallow.rgb * 0.4h, shore) * _MagicGlow;
 
                 // Vetas: linea nitida (toon) + halo suave.
                 half fil = TW_Filaments(xz / _FilamentScale, _Time.y * _FlowSpeed);
-                half filSharp = smoothstep(0.35h, 0.45h, fil);
+                half filSharp = smoothstep(0.42h, 0.5h, fil);
                 half filGlow = smoothstep(0.0h, 0.5h, fil);                      // resplandor ancho y suave
-                magic += _FilamentColor.rgb * (filSharp + fil * 0.35h + filGlow * 0.25h);
+                magic += _FilamentColor.rgb * (filSharp * 0.7h + fil * 0.12h + filGlow * 0.06h);
 
                 // Remolinos: brazos nitidos + halo.
                 half sw = TW_Swirls(xz / _SwirlScale, _Time.y);
                 half swSharp = smoothstep(0.42h, 0.52h, sw);
                 half swGlow = smoothstep(0.0h, 0.7h, sw);
-                magic += _SwirlColor.rgb * (swSharp * 0.9h + sw * 0.3h + swGlow * 0.3h);
+                magic += _SwirlColor.rgb * (swSharp * 0.6h + sw * 0.25h + swGlow * 0.18h);
 
                 // Brillo en la orilla: franja fina y nitida.
                 half edgeW = min(_EdgeGlowWidth, F * 0.5h);
@@ -513,43 +513,44 @@ Shader "BlueImpact/Toon Water"
                     float2 st = xz / _StarScale + dir * t * 0.3;
                     float2 cell = floor(st);
                     float2 center = cell + 0.15 + 0.7 * TW_Hash2(cell);
-                    half size = lerp(0.025h, 0.11h, pow(TW_Hash(cell + 7.7), 3.0));
+                    half size = lerp(0.02h, 0.07h, pow(TW_Hash(cell + 7.7), 3.0));
                     half starDot = step(length(st - center), size);
                     // Mas estrellitas donde el agua brilla (vetas, remolinos, manchas cian, orillas).
                     half lum = saturate(fil * 2.0h + sw + patchLight + shore);
-                    half has = step(1.0h - _StarAmount * lerp(0.25h, 1.3h, lum), TW_Hash(cell + 2.3));
+                    half has = step(1.0h - _StarAmount * lerp(0.5h, 1.0h, lum), TW_Hash(cell + 2.3));
                     half twinkle = step(0.35h, 0.5h + 0.5h * sin(_Time.y * (2.0 + TW_Hash(cell) * 4.0) + TW_Hash(cell + 1.1) * 6.28));
-                    magic += _StarColor.rgb * starDot * has * twinkle * lerp(0.5h, 1.5h, TW_Hash(cell + 4.4));
+                    magic += _StarColor.rgb * starDot * has * twinkle * lerp(0.4h, 1.0h, TW_Hash(cell + 4.4));
                 }
 
                 // Brillos de las luces (antorchas, cristales) encima.
                 magic += spec * _SpecColor.rgb * _SpecIntensity;
 
-                // Anillos concentricos alrededor de islas y pilares.
+                // Anillos: arcos finos y cortados alrededor de islas y pilares.
                 if (_RingDistance > 0.0h)
                 {
                     half ringRange = min(_RingDistance, F * 0.9h);
-                    half ringMask = 1.0h - saturate(depthDiff / ringRange);
                     half wobble = (TW_Noise(xz * 0.6 + t) - 0.5h) * 0.3h;
-                    half r = frac(depthDiff / ringRange * _RingCount - _Time.y * _RingSpeed + wobble);
-                    half ring = step(1.0h - _RingWidth, r) * step(0.02h, ringMask) * step(depthDiff, ringRange);
-                    magic = lerp(magic, _RingColor.rgb * 1.6h, ring * _RingColor.a);
+                    half rr = depthDiff / ringRange * _RingCount - _Time.y * _RingSpeed + wobble;
+                    half r = frac(rr);
+                    half fade = 1.0h - saturate(depthDiff / ringRange);
+                    half brkR = smoothstep(0.5h, 0.6h, TW_Noise(xz * 0.9 + floor(rr) * 7.3 + t * 0.3));
+                    half ring = step(1.0h - _RingWidth, r) * step(0.02h, fade) * step(depthDiff, ringRange) * brkR;
+                    magic = lerp(magic, _RingColor.rgb * 1.3h, ring * _RingColor.a * (0.4h + fade * 0.6h));
                 }
 
-                // Espuma de contacto: linea continua pegada al borde + borde exterior ondulado.
+                // Espuma: linea fina pegada al borde + 2 lineas onduladas cortadas.
                 if (_FoamDistance > 0.0h)
                 {
                     half n = TW_Fbm(xz * _FoamNoiseScale + dir * t * 1.5);
-                    // Grosor irregular a lo largo del borde (ruido de baja frecuencia).
-                    half thick = lerp(0.5h, 1.6h, TW_Noise(xz * 0.18 + t * 0.2));
-                    half foamD = min(_FoamDistance, F * 0.35h) * thick;
-                    half solid = step(depthDiff, foamD * 0.5h);
-                    half wavy = step(depthDiff, foamD * (0.5h + n * _FoamCutoff * 1.2h));
-                    // Segunda linea ondulada, despegada del borde.
-                    half d2 = depthDiff - foamD * (1.25h + (n - 0.5h) * 0.6h);
-                    half second = step(abs(d2), foamD * 0.12h) * step(depthDiff, F * 0.9h);
-                    half foam = max(max(solid, wavy), second);
-                    magic = lerp(magic, _FoamColor.rgb * 1.8h, foam * _FoamColor.a);
+                    half thick = lerp(0.6h, 1.5h, TW_Noise(xz * 0.18 + t * 0.2));
+                    half foamD = min(_FoamDistance, F * 0.6h) * thick;
+                    half solid = step(depthDiff, foamD * 0.18h);
+                    half brk1 = smoothstep(0.4h, 0.5h, TW_Noise(xz * 0.8 + t * 0.4));
+                    half brk2 = smoothstep(0.5h, 0.6h, TW_Noise(xz * 0.7 + 11.0 - t * 0.3));
+                    half l1 = step(abs(depthDiff - foamD * (0.9h + (n - 0.5h) * 0.8h)), foamD * 0.1h) * brk1;
+                    half l2 = step(abs(depthDiff - foamD * (1.9h + (n - 0.5h) * 1.0h)), foamD * 0.08h) * brk2;
+                    half foam = max(solid, max(l1, l2));
+                    magic = lerp(magic, _FoamColor.rgb * 1.5h, foam * _FoamColor.a);
                 }
 
                 magic = MixFog(magic, input.fogFactor);

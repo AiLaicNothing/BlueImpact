@@ -31,6 +31,10 @@ public class GamepadCursor : MonoBehaviour
     private readonly List<RaycastResult> results = new List<RaycastResult>();
     private float nextAdjustTime;
 
+    // Slider que se esta arrastrando con A mantenido
+    private Slider draggingSlider;
+    private Camera draggingCamera;
+
     // ---------- Bootstrap ----------
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -133,6 +137,7 @@ public class GamepadCursor : MonoBehaviour
         if (stack.Count == 0)
         {
             cursorInitialized = false;
+            draggingSlider = null;
             return;
         }
         if (eventSystem == null || Gamepad.current == null || Mouse.current == null) return;
@@ -142,6 +147,11 @@ public class GamepadCursor : MonoBehaviour
 
         if (Gamepad.current.aButton.wasPressedThisFrame)
             ClickAtCursor();
+        else if (draggingSlider != null && Gamepad.current.aButton.isPressed)
+            SetSliderFromCursor(draggingSlider, draggingCamera);
+
+        if (Gamepad.current.aButton.wasReleasedThisFrame)
+            draggingSlider = null;
 
         if (Gamepad.current.bButton.wasPressedThisFrame)
             CloseTop();
@@ -192,6 +202,7 @@ public class GamepadCursor : MonoBehaviour
 
         foreach (RaycastResult hit in results)
         {
+            hitCamera = hit.module != null ? hit.module.eventCamera : null;
             if (TryInvoke(hit.gameObject))
                 break;
         }
@@ -237,8 +248,47 @@ public class GamepadCursor : MonoBehaviour
             return true;
         }
 
-        // Slider y Scrollbar no se activan con A: se ajustan con el D-pad
+        // Slider: A en cualquier parte de la barra salta a ese valor; mantener A arrastra
+        var slider = go.GetComponentInParent<Slider>();
+        if (slider != null && slider.interactable)
+        {
+            draggingSlider = slider;
+            draggingCamera = hitCamera;
+            SetSliderFromCursor(slider, hitCamera);
+            return true;
+        }
+
+        // Scrollbar se sigue ajustando con el D-pad
         return false;
+    }
+
+    private Camera hitCamera;
+
+    private void SetSliderFromCursor(Slider slider, Camera cam)
+    {
+        if (slider == null || Mouse.current == null) return;
+
+        // Zona util de la barra: el padre del handle (o del fill), si no el propio slider
+        RectTransform area = slider.handleRect != null ? slider.handleRect.parent as RectTransform
+                           : slider.fillRect != null ? slider.fillRect.parent as RectTransform
+                           : slider.transform as RectTransform;
+        if (area == null) return;
+
+        Vector2 screen = Mouse.current.position.ReadValue();
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(area, screen, cam, out Vector2 local))
+            return;
+
+        Rect r = area.rect;
+        float t;
+        switch (slider.direction)
+        {
+            case Slider.Direction.RightToLeft: t = 1f - Mathf.InverseLerp(r.xMin, r.xMax, local.x); break;
+            case Slider.Direction.BottomToTop: t = Mathf.InverseLerp(r.yMin, r.yMax, local.y); break;
+            case Slider.Direction.TopToBottom: t = 1f - Mathf.InverseLerp(r.yMin, r.yMax, local.y); break;
+            default: t = Mathf.InverseLerp(r.xMin, r.xMax, local.x); break;
+        }
+
+        slider.normalizedValue = Mathf.Clamp01(t);
     }
 
     // ---------- Slider / Scrollbar con D-pad ----------

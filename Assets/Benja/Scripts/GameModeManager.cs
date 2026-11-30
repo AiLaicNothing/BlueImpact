@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 
 public class GameModeManager : MonoBehaviour
@@ -47,7 +48,37 @@ public class GameModeManager : MonoBehaviour
         // ✅ CONTROLAR CURSOR AUTOMÁTICAMENTE
         UpdateCursorState(newMode);
 
+        // Escape (en el Editor) libera el cursor despues de que lo bloqueamos.
+        // Se vuelve a bloquear unos frames despues para que no quede visible.
+        if (newMode == GameMode.Gameplay)
+        {
+            if (relockRoutine != null) StopCoroutine(relockRoutine);
+            relockRoutine = StartCoroutine(RelockCursor());
+        }
+
         OnGameModeChanged?.Invoke(CurrentMode);
+    }
+
+    private Coroutine relockRoutine;
+
+    private IEnumerator RelockCursor()
+    {
+        // WaitForEndOfFrame / null no dependen de Time.timeScale
+        for (int i = 0; i < 3; i++)
+        {
+            yield return null;
+
+            if (CurrentMode != GameMode.Gameplay) break;
+            UpdateCursorState(GameMode.Gameplay);
+        }
+
+        relockRoutine = null;
+    }
+
+    // Al volver a la ventana del juego (alt-tab, clic en Game view) se reaplica el estado del cursor
+    private void OnApplicationFocus(bool hasFocus)
+    {
+        if (hasFocus) UpdateCursorState(CurrentMode);
     }
 
     /// <summary>

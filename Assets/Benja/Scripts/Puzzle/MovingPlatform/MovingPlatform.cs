@@ -45,6 +45,13 @@ public class MovingPlatform : MonoBehaviour
     [Tooltip("Si es true, el jugador se parentea a la plataforma (recomendado para Rigidbody con velocity manual).")]
     [SerializeField] private bool parentPlayerWhileOnTop = true;
 
+    [Header("Audio")]
+    [Tooltip("AudioSource 3D en la plataforma. El loop suena mientras se mueve.")]
+    [SerializeField] private AudioSource audioSource;
+    [SerializeField] private AudioClip moveLoopClip;    // cadenas / engranajes mientras se mueve
+    [SerializeField] private AudioClip startClip;       // al arrancar desde un punto
+    [SerializeField] private AudioClip stopClip;        // al detenerse en un punto
+
     [Header("Gizmos")]
     [SerializeField] private bool drawGizmos = true;
     [SerializeField] private Color gizmoColor = new Color(0f, 1f, 1f, 0.8f);
@@ -80,16 +87,42 @@ public class MovingPlatform : MonoBehaviour
         isMoving = startMovingOnAwake && waypoints.Count >= 2;
     }
 
+    private bool wasMoving;
+
     private void FixedUpdate()
     {
         if (waypoints.Count < 2) return;
-        if (!isMoving)
-        {
-            HandleWait();
-            return;
-        }
 
-        MoveTowardsCurrentTarget();
+        if (!isMoving)
+            HandleWait();
+        else
+            MoveTowardsCurrentTarget();
+
+        UpdateMoveAudio();
+    }
+
+    // Arranque, loop mientras se mueve y golpe al detenerse
+    private void UpdateMoveAudio()
+    {
+        if (isMoving == wasMoving) return;
+        wasMoving = isMoving;
+
+        if (isMoving)
+        {
+            PuzzleFeedback.Play(startClip, transform.position, audioSource);
+            if (audioSource != null && moveLoopClip != null)
+            {
+                audioSource.clip = moveLoopClip;
+                audioSource.loop = true;
+                audioSource.Play();
+            }
+        }
+        else
+        {
+            if (audioSource != null && moveLoopClip != null && audioSource.clip == moveLoopClip)
+                audioSource.Stop();
+            PuzzleFeedback.Play(stopClip, transform.position, audioSource);
+        }
     }
 
     private void HandleWait()
