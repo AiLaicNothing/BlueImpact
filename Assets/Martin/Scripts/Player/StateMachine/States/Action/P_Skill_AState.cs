@@ -115,6 +115,11 @@ public class P_Skill_AState : PlayerState
             {
                 isCasting = false;
 
+                //--> Release the "stand still" lock BEFORE executing: skills that move the
+                //    player (Solar Descent launch, Bash Shield dash...) set the velocity here,
+                //    and blockVelocity would zero it on the next physics step.
+                player.blockVelocity = false;
+
                 // Execute skill logic
                 player.UseSkill(skillIndex, saveTargetPoint);
 
@@ -124,8 +129,9 @@ public class P_Skill_AState : PlayerState
                 // Short action duration after the skill is executed
                 timer = currentSkill.actionTime;
             }
-            else
+            else if (!player.skillHoldsControl)
             {
+                //--> Stay in the state while the skill still controls the player
                 player.ChangeActionState(player.iddle_AState);
                 return;
             }
@@ -140,6 +146,7 @@ public class P_Skill_AState : PlayerState
         player.isPerformingAct = false;
         player.blockVelocity = false;
         player.canMoveWhileActing = false;
+        player.skillHoldsControl = false;
         base.OnExit();
     }
 

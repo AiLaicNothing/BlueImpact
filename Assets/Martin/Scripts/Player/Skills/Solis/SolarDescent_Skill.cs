@@ -9,6 +9,8 @@ public class SolarDescent_Skill : Skill
     [SerializeField] private float jumpHeight = 5f;
     [SerializeField] private Vector3 downForce;
     [SerializeField] private float chargeTime = 1f;
+    [Tooltip("Safety: max time falling before the impact is forced (in case ground isn't detected).")]
+    [SerializeField] private float maxFallTime = 3f;
     [SerializeField] private bool debug;
     [Header("Impact")]
     [SerializeField] private float impactRadius = 6f;
@@ -33,6 +35,9 @@ public class SolarDescent_Skill : Skill
 
     IEnumerator Descent(PlayerControl player, Vector3 targetPoint, Vector3 lockTargetPos)
     {
+        //--> Keep the Skill state (and no normal movement) until we land
+        player.skillHoldsControl = true;
+
         player.Rb.linearVelocity = new Vector3(player.Rb.linearVelocity.x, Mathf.Sqrt(2f * jumpHeight * Mathf.Abs(Physics.gravity.y)), player.Rb.linearVelocity.z);
         player.PlayAudio(actionSound, 0.8f);
         yield return new WaitForSeconds(0.3f);
@@ -78,7 +83,7 @@ public class SolarDescent_Skill : Skill
 
         DamageInfo info = new DamageInfo
         {
-            damage = (CharacterStatsManager.Instance.GetCurrentStat(StatsType.Physical_Damage) * hitData.physicalScale) + (CharacterStatsManager.Instance.GetCurrentStat(StatsType.Magical_Damage) * hitData.magicalScale),
+            damage = player.CalculateDamage(hitData.physicalScale, hitData.magicalScale),
             hitDirection = dir,
             throwType = hitData.throwType,
             stunDuration = hitData.stunDuration,
@@ -101,14 +106,23 @@ public class SolarDescent_Skill : Skill
             }
         }
         bool hitGround = false;
-        while (!hitGround)
+        float fallTimer = 0f;
+        while (!hitGround && fallTimer < maxFallTime)
         {
-            if (Physics.Raycast(player.Model.position, Vector3.down, 1.1f, groundLayer))
+            //--> Keep slamming down (nothing else overrides the velocity while we hold control)
+            player.Rb.linearVelocity = downForce;
+
+            if (Physics.Raycast(player.Model.position + Vector3.up * 0.1f, Vector3.down, 1.2f, groundLayer))
             {
                 hitGround = true;
             }
+            fallTimer += Time.deltaTime;
             yield return null;
         }
+
+        //--> Stop the slam velocity and give control back
+        player.Rb.linearVelocity = Vector3.zero;
+        player.skillHoldsControl = false;
         //vfxFire.Stop();
         OnGroundImpact(player, targetPoint, lockTargetPos);
         if (debugBox != null)

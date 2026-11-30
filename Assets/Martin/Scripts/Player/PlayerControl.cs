@@ -133,6 +133,9 @@ public class PlayerControl : Controller, IDamageable
 
     //--> Set by the Skill state when the current skill allows moving while casting
     public bool canMoveWhileActing = false;
+    //--> Set by a skill whose effect lasts longer than its actionTime (ex: Solar Descent).
+    //    While true the Skill state doesn't end, so normal movement can't take over mid-skill.
+    public bool skillHoldsControl = false;
     public bool isDead { get; set; }  // ✅ CAMBIO: private set → public set
     public CharacterInfo CurrentCharacterInfo { get; set; }
 
@@ -1729,3 +1732,4 @@ public class PlayerControl : Controller, IDamageable
 
     #endregion
 }
+
