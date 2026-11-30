@@ -143,6 +143,7 @@ MonoBehaviour:
   axis: 1
   moveDistance: 7
   moveSpeed: 2
+  startsOpen: 0
   audioSource: {fileID: 0}
   openClip: {fileID: 0}
   closeClip: {fileID: 0}
@@ -448,7 +449,7 @@ MonoBehaviour:
   validLayers:
     serializedVersion: 2
     m_Bits: 32768
-  canDeactivate: 0
+  canDeactivate: 1
 --- !u!1 &5511042693106084584
 GameObject:
   m_ObjectHideFlags: 0
@@ -549,6 +550,9 @@ MonoBehaviour:
   doors:
   - transform: {fileID: 6443712509835223980}
     isClosed: 0
+  boxes:
+  - {fileID: 4028106097049577071}
+  doorsAreLevelExit: 0
   posY: 10
   doorSpeed: 5
   hasReward: 1
