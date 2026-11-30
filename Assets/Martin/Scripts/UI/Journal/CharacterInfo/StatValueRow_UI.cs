@@ -17,15 +17,6 @@ public class StatValueRow_UI : MonoBehaviour
 
     public string GetStatNameByType(StatsType type)
     {
-        return type switch
-        {
-            StatsType.Health => "vida",
-            StatsType.Stamina => "Estamina",
-            StatsType.Mana => "Mana",
-            StatsType.Physical_Damage => "Físico",
-            StatsType.Magical_Damage => "Mágico",
-
-            _ => null
-        };
+        return type.ToDisplayName();
     }
 }

@@ -28,7 +28,7 @@ public class StatRow : MonoBehaviour
         _statType = statType;
         _eventSystem = EventSystem.current;
 
-        statsText.text = statType.ToString();
+        statsText.text = statType.ToDisplayName();
 
         CharacterStatsManager.Instance.OnStatsChanged += Refresh;
 

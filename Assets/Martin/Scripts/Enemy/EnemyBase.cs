@@ -428,7 +428,9 @@ public class EnemyBase : MonoBehaviour, IDamageable
         ShowHitVfx();
         if (audio_Source != null && onHit != null) audio_Source.PlayOneShot(onHit);
 
-        float damage = isStaggered ? info.damage * staggeredDamageMultiplier : info.damage;
+        // Daño redondeado (.5 hacia arriba), igual que lo muestra el panel de Skills.
+        float baseDamage = Mathf.Floor(info.damage + 0.5f);
+        float damage = isStaggered ? baseDamage * staggeredDamageMultiplier : baseDamage;
         currentHp -= damage;
 
         if (barUI != null) barUI.Show();

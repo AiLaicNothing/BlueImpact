@@ -43,7 +43,7 @@ public class PlayerInteraction : MonoBehaviour
     {
         if (!context.performed) return;
 
-        if (interactionLocked) return;
+        if (interactionLocked || DeathScreenUI.IsPlayerDead) return;
 
         currentInteractable?.Interact();
     }

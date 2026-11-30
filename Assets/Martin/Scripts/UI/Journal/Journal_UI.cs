@@ -89,6 +89,9 @@ public class Journal_UI : MonoBehaviour
 
     private void OnJournalInput(InputAction.CallbackContext context)
     {
+        // Muerto: no se puede abrir el journal
+        if (DeathScreenUI.IsPlayerDead) return;
+
         var gc = GamepadCursor.Instance;
 
         // Deja que un panel de mayor prioridad se cierre primero.

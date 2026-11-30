@@ -4,6 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using UnityEngine.Video;
 
 public class SkillManagementPanel : MonoBehaviour, IGamepadPanel
 {
@@ -18,6 +19,12 @@ public class SkillManagementPanel : MonoBehaviour, IGamepadPanel
     [Header("Info")]
     [SerializeField] private TMP_Text skillNameText;
     [SerializeField] private TMP_Text skillInfoText;
+
+    [Header("Detalle (video + icono)")]
+    [SerializeField] private GameObject videoRoot;      // contenedor del video (se oculta si no hay nada que mostrar)
+    [SerializeField] private RawImage videoScreen;      // donde se ve el video
+    [SerializeField] private VideoPlayer videoPlayer;   // VideoPlayer propio del panel
+    [SerializeField] private Image detailIcon;          // icono grande, si la skill no tiene video
 
     [Header("Buttons")]
     [SerializeField] private Button closeButton;
@@ -34,6 +41,7 @@ public class SkillManagementPanel : MonoBehaviour, IGamepadPanel
     private readonly List<SkillButton> skillButtons = new List<SkillButton>();
     private SkillButton lastSelectedSkillButton;
     private bool isOpen;
+    private RenderTexture previewTexture;
 
     private void Awake()
     {
@@ -52,8 +60,18 @@ public class SkillManagementPanel : MonoBehaviour, IGamepadPanel
         }
     }
 
+    private void OnDestroy()
+    {
+        if (previewTexture != null)
+        {
+            previewTexture.Release();
+            Destroy(previewTexture);
+        }
+    }
+
     private void OnDisable()
     {
+        StopPreview();
         if (isOpen)
         {
             isOpen = false;
@@ -113,6 +131,7 @@ public class SkillManagementPanel : MonoBehaviour, IGamepadPanel
         isOpen = false;
         selectedSkill = null;
         selectedSlotIndex = -1;
+        StopPreview();
 
         GamepadCursor.Instance?.Release(this);
         gameObject.SetActive(false);
@@ -186,8 +205,7 @@ public class SkillManagementPanel : MonoBehaviour, IGamepadPanel
     {
         if (selectedSkill != null)
         {
-            skillNameText.text = selectedSkill.skillName;
-            skillInfoText.text = BuildSkillDescription(selectedSkill);
+            ShowDetail(selectedSkill);
             return;
         }
 
@@ -195,31 +213,147 @@ public class SkillManagementPanel : MonoBehaviour, IGamepadPanel
         {
             var skill = player.GetEquippedSkill(selectedSlotIndex);
             if (skill != null)
-            {
-                skillNameText.text = skill.skillName;
-                skillInfoText.text = BuildSkillDescription(skill);
-            }
+                ShowDetail(skill);
             else
-            {
-                skillNameText.text = $"Slot {selectedSlotIndex + 1}";
-                skillInfoText.text = "Vacío";
-            }
+                ShowEmpty($"Slot {selectedSlotIndex + 1}", "Vacío");
             return;
         }
 
-        skillNameText.text = "Skills";
-        skillInfoText.text = "Selecciona una habilidad o slot";
+        ShowEmpty("Skills", "Selecciona una habilidad o slot");
     }
+
+    private void ShowDetail(Skill skill)
+    {
+        skillNameText.text = skill.skillName;
+
+        string desc = string.IsNullOrWhiteSpace(skill.description) ? "" : skill.description.Trim() + "\n\n";
+        skillInfoText.text = desc + BuildSkillDescription(skill);
+
+        PlayPreview(skill);
+    }
+
+    private void ShowEmpty(string title, string text)
+    {
+        skillNameText.text = title;
+        skillInfoText.text = text;
+        StopPreview();
+        if (videoRoot != null) videoRoot.SetActive(false);
+    }
+
+    // ---------- VIDEO ----------
+
+    private void PlayPreview(Skill skill)
+    {
+        bool hasVideo = skill.previewVideo != null && videoPlayer != null && videoScreen != null;
+        bool hasIcon = skill.skillSprite != null && detailIcon != null;
+
+        if (videoRoot != null) videoRoot.SetActive(hasVideo || hasIcon);
+        if (videoScreen != null) videoScreen.gameObject.SetActive(hasVideo);
+
+        if (detailIcon != null)
+        {
+            detailIcon.sprite = skill.skillSprite;
+            detailIcon.gameObject.SetActive(!hasVideo && hasIcon);
+        }
+
+        if (!hasVideo)
+        {
+            StopPreview();
+            return;
+        }
+
+        EnsureRenderTexture();
+
+        // Misma skill ya reproduciendose: no reiniciar
+        if (videoPlayer.clip == skill.previewVideo && videoPlayer.isPlaying) return;
+
+        videoPlayer.Stop();
+        videoPlayer.clip = skill.previewVideo;
+        videoPlayer.isLooping = true;
+        videoPlayer.Play();
+    }
+
+    private void StopPreview()
+    {
+        if (videoPlayer == null) return;
+
+        videoPlayer.Stop();
+        videoPlayer.clip = null;
+    }
+
+    private void EnsureRenderTexture()
+    {
+        if (previewTexture == null)
+        {
+            previewTexture = new RenderTexture(960, 540, 0);
+            previewTexture.Create();
+        }
+
+        videoPlayer.playOnAwake = false;
+        videoPlayer.renderMode = VideoRenderMode.RenderTexture;
+        videoPlayer.targetTexture = previewTexture;
+        videoPlayer.audioOutputMode = VideoAudioOutputMode.None;
+        videoScreen.texture = previewTexture;
+    }
+
+    // Colores del texto de stats (marron/morado sobre el papel)
+    private const string LabelColor = "#4B2E83";
+    private const string MutedColor = "#7A6650";
+    private const string ManaColor = "#2F6FD6";      // azul
+    private const string CooldownColor = "#C98A00";  // amarillo (oscuro para leerse sobre el papel)
+    private const string DamageColor = "#C0392B";    // rojo
 
     private string BuildSkillDescription(Skill skill)
     {
-        string description = $"<b>Costo:</b> {skill.cost}\n<b>Cooldown:</b> {skill.cooldown}s\n";
+        var sb = new System.Text.StringBuilder();
 
-        string damageInfo = skill.GetDamageDescription();
-        if (!string.IsNullOrEmpty(damageInfo))
-            description += "\n" + damageInfo;
+        // Costo y cooldown en una sola linea
+        sb.Append($"<color={LabelColor}><b>Costo</b></color> {skill.cost} <color={ResourceColor(skill.statsType)}><b>{ResourceName(skill.statsType)}</b></color>");
+        sb.Append($"    <color={CooldownColor}><b>Enfriamiento</b></color> {skill.cooldown:0.#}s\n");
 
-        return description;
+        // Daño actual (o el texto especial de la skill, p. ej. Heal)
+        string extra = skill.GetDamageDescription();
+        if (!string.IsNullOrEmpty(extra))
+        {
+            foreach (string raw in extra.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0) continue;
+
+                bool isScaling = line.Contains("Escalado");
+                string color = line.StartsWith("<b>Daño") ? DamageColor : LabelColor;
+                line = line.Replace("<b>", $"<color={color}><b>").Replace("</b>", "</b></color>").Replace(":</b></color>", "</b></color>");
+
+                if (isScaling)
+                    sb.Append($"<size=85%><color={MutedColor}>{line}</color></size>\n");
+                else
+                    sb.Append(line).Append('\n');
+            }
+        }
+
+        return sb.ToString().TrimEnd('\n');
+    }
+
+    private static string ResourceName(StatsType type)
+    {
+        switch (type)
+        {
+            case StatsType.Mana: return "Maná";
+            case StatsType.Stamina: return "Resistencia";
+            case StatsType.Health: return "Vida";
+            default: return "";
+        }
+    }
+
+    private static string ResourceColor(StatsType type)
+    {
+        switch (type)
+        {
+            case StatsType.Mana: return ManaColor;
+            case StatsType.Stamina: return "#2E8B57";  // verde
+            case StatsType.Health: return DamageColor;
+            default: return LabelColor;
+        }
     }
 
     // ---------- SELECTION / EQUIP ----------

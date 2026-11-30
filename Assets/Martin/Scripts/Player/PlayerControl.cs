@@ -626,6 +626,14 @@ public class PlayerControl : Controller, IDamageable
 
         input.ClearInputs();
 
+        // Si se bloquea mientras camina, la maquina de estados queda congelada en "Move"
+        // y la animacion de caminar sigue en loop. Pasar a Idle antes de congelar.
+        if (moveSM != null && moveSM.currentState is P_Move_State)
+            moveSM.ChangeState(iddle_State);
+
+        if (Anim != null)
+            Anim.SetBool("Walking", false);
+
         if (showDebug)
         {
             Debug.Log("[PlayerControl] 🔒 CONTROL BLOQUEADO - Rigidbody congelado");

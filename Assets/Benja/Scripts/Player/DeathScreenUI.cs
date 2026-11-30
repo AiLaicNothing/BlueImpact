@@ -17,6 +17,9 @@ public class DeathScreenUI : MonoBehaviour
 
     private Coroutine gifCoroutine;
 
+    /// <summary>True desde que el jugador muere hasta que reaparece. Bloquea pausa, journal e interacciones.</summary>
+    public static bool IsPlayerDead { get; private set; }
+
     private void Awake()
     {
         if (canvasGroup == null)
@@ -24,6 +27,7 @@ public class DeathScreenUI : MonoBehaviour
 
         // ✅ Panel invisible pero GameObject ACTIVO
         canvasGroup.alpha = 0f;
+        IsPlayerDead = false;
         // ❌ REMOVER: gameObject.SetActive(false);
     }
 
@@ -46,6 +50,12 @@ public class DeathScreenUI : MonoBehaviour
     private void ShowDeathScreen()
     {
         Debug.Log("💀 DeathScreenUI - ShowDeathScreen() EJECUTADO");
+
+        IsPlayerDead = true;
+
+        // Cierra pausa, journal, popups, etc. (cada uno restaura su timeScale al cerrarse)
+        GamepadCursor.Instance?.CloseAllExcept(null);
+        Time.timeScale = 1f;
 
         if (gifCoroutine != null)
             StopCoroutine(gifCoroutine);
@@ -93,6 +103,7 @@ public class DeathScreenUI : MonoBehaviour
         // Respawnear
         Debug.Log("📢 Llamando a RespawnManager.Respawn()");
         RespawnManager.Instance?.Respawn();
+        IsPlayerDead = false;
 
 
         if (gifCoroutine != null)

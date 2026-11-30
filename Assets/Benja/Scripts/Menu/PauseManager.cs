@@ -80,6 +80,9 @@ public class PauseManager : MonoBehaviour
 
     private void OnPauseInput(InputAction.CallbackContext context)
     {
+        // Muerto: no se puede pausar
+        if (DeathScreenUI.IsPlayerDead) return;
+
         var gc = GamepadCursor.Instance;
 
         // Escape cierra primero el panel activo (ajustes, popup, etc.)
@@ -100,7 +103,7 @@ public class PauseManager : MonoBehaviour
 
     public void Pause()
     {
-        if (isPaused) return;
+        if (isPaused || DeathScreenUI.IsPlayerDead) return;
 
         // Al abrir la pausa, se cierran los demás paneles (popups, etc.)
         GamepadCursor.Instance?.CloseAllExcept(this);
