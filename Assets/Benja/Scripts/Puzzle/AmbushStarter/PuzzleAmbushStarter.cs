@@ -13,6 +13,10 @@ public class PuzzleAmbushStarter : PuzzleBase
     {
         ambushEvent.enabled = true;
     }
+    void DeActivateAmbush()
+    {
+        ambushEvent.enabled = false;
+    }
     public override void Activate()
     {
         if (_isOpen) return;
@@ -27,6 +31,6 @@ public class PuzzleAmbushStarter : PuzzleBase
         if (!_isOpen) return;
 
         _isOpen = false;
-
+        DeActivateAmbush();
     }
 }

@@ -34,6 +34,9 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
 
     [Header("Doors")]
     [SerializeField] private Door[] doors;
+    [Header("Boxes")]
+    [SerializeField] private GameObject[] boxes;
+    private Vector3[] startBoxPosition;
 
     [Tooltip("Las puertas de esta emboscada son la salida del nivel: empiezan cerradas y solo se abren " +
              "al ganar la emboscada Y llegar al porcentaje de kills del nivel. Sustituye a la LevelGate en esta salida.")]
@@ -82,12 +85,22 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
             if (doors[i].transform != null)
             {
                 closedLocalPositions[i] = doors[i].transform.localPosition;
+            }        
+        }
+        if (boxes == null) boxes = new GameObject[0];
+
+        startBoxPosition = new Vector3[boxes.Length];
+
+        for (int i = 0; i < boxes.Length; i++)
+        {
+            if (boxes[i].transform != null)
+            {
+                startBoxPosition[i] = boxes[i].transform.localPosition;
             }
         }
-
-        // The spawn camera lasts as long as doors + spawn take,
-        // so it is released manually instead of using its Duration.
-        if (cameraShowSpawn != null)
+            // The spawn camera lasts as long as doors + spawn take,
+            // so it is released manually instead of using its Duration.
+            if (cameraShowSpawn != null)
         {
             cameraShowSpawn.holdUntilReleased = true;
         }
@@ -192,7 +205,7 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
         // Completed event: every door is OPEN.
         // No animation or camera event is played here.
         SetDoorsInstant(true, includeLockedDoors: hasFinished && !ExitLocked());
-
+        SetBoxInstant();
         // Completed event: reward is already revealed.
         SetRewardActive(hasFinished);
 
@@ -430,8 +443,20 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
 
             door.localPosition = position;
         }
-    }
 
+    }
+    private void SetBoxInstant()
+    {
+        if (boxes == null || startBoxPosition == null) return;
+        for (int i = 0; i < boxes.Length; i++)
+        {
+            Transform box = boxes[i].transform;
+
+            if (box == null) continue;
+            box.localPosition = startBoxPosition[i];
+        }
+
+    }
     // =========================
     // ENEMY SPAWNING
     // =========================
@@ -581,7 +606,7 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
 
         // Normal doors return OPEN, "isClosed" doors stay CLOSED.
         SetDoorsInstant(true, includeLockedDoors: false);
-
+        SetBoxInstant();
         // Reward stays hidden until completion.
         SetRewardActive(false);
 

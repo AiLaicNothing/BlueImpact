@@ -18,7 +18,7 @@ public class PuzzleReceiver : MonoBehaviour
     [Header("Save System")]
     [SerializeField] private WorldEvent_Data eventData;
 
-    public enum LogicMode { AND, OR }
+    public enum LogicMode { AND, OR, TOGGLE }
 
     [Header("Legacy Logic")]
     public LogicMode logicMode = LogicMode.AND;
@@ -156,7 +156,18 @@ public class PuzzleReceiver : MonoBehaviour
         else
         {
             Debug.Log("[PuzzleReceiver] USING LEGACY SYSTEM");
-
+            if(logicMode == LogicMode.TOGGLE)
+            {
+                foreach(var target in targets)
+                {
+                    if(target is PuzzleDoor door)
+                    {
+                        door.Toggle();
+                    }
+                }
+                TriggerCamera();
+                return;
+            }
             bool shouldBeActive = logicMode switch
             {
                 LogicMode.AND => _activators.TrueForAll(a => a.IsActive),

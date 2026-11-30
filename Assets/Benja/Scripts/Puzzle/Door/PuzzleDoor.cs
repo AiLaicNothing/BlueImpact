@@ -9,6 +9,7 @@ public class PuzzleDoor : PuzzleBase
     public MoveAxis axis = MoveAxis.Y;
     public float moveDistance = 3f;
     public float moveSpeed = 2f;
+    public bool startsOpen = false; 
 
     [Header("Audio")]
     public AudioSource audioSource;
@@ -25,8 +26,6 @@ public class PuzzleDoor : PuzzleBase
 
     private void Awake()
     {
-        _closedPosition = transform.position;
-
         Vector3 direction = axis switch
         {
             MoveAxis.X => Vector3.right,
@@ -35,8 +34,20 @@ public class PuzzleDoor : PuzzleBase
             _ => Vector3.up
         };
 
-        _openPosition = _closedPosition + direction * moveDistance;
-        _targetPosition = _closedPosition;
+        if (startsOpen)
+        {
+            _openPosition = transform.position;
+            _closedPosition = _openPosition - direction * moveDistance;
+            _isOpen = true;
+        }
+        else
+        {
+            _closedPosition = transform.position;
+            _openPosition = _closedPosition + direction * moveDistance;
+            _isOpen = false;
+        }
+
+        _targetPosition = transform.position;
     }
 
     private void Update()
@@ -92,22 +103,29 @@ public class PuzzleDoor : PuzzleBase
         // Instantly restore the correct position.
         transform.position = _targetPosition;
     }
+    public void Toggle()
+    {
+        if (_isOpen)
+        {
+            Deactivate();
+        }
+        else
+        {
+            Activate();
+        }
+    }
 
     public override void Activate()
     {
         if (_isOpen) return;
-
         _isOpen = true;
-
         ApplyState(true, true);
     }
 
     public override void Deactivate()
     {
         if (!_isOpen) return;
-
         _isOpen = false;
-
         ApplyState(false, true);
     }
 }
