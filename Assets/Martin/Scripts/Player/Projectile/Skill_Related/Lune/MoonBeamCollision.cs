@@ -27,7 +27,7 @@ public class MoonBeamCollision : MonoBehaviour
         this.beamSpeed = beamSpeed;
         info = new DamageInfo
         {
-            damage = ((player.PlayerStatsManager.GetActualValue(StatType.DañoFísico) * hitData.physicalScale) + (player.PlayerStatsManager.GetActualValue(StatType.DañoFísico) * hitData.magicalScale)),
+            damage = player.CalculateDamage(hitData.physicalScale, hitData.magicalScale),
             throwType = hitData.throwType,
             stunDuration = hitData.stunDuration,
             keepInAir = hitData.keepInAir,
@@ -70,11 +70,10 @@ public class MoonBeamCollision : MonoBehaviour
             {
             }
         }
-        
+
 
     }
 
-    
     private void DealDamage()
     {
 

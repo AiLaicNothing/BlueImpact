@@ -24863,7 +24863,6 @@ GameObject:
   - component: {fileID: 561212906989133550}
   - component: {fileID: 5779433629148873741}
   - component: {fileID: 2124698641900243847}
-  - component: {fileID: 2926181798383609381}
   - component: {fileID: 7948197090427199833}
   - component: {fileID: 7229695871523193325}
   - component: {fileID: 43664550972195173}
@@ -24995,6 +24994,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerInputHandler
   attackBufferTime: 0.2
+  aimActionName: Aim
 --- !u!114 &5779433629148873741
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -25252,6 +25252,10 @@ MonoBehaviour:
         m_CallState: 2
     m_ActionId: a2d8f27a-4904-4c0c-8c0b-251c1a07f4fb
     m_ActionName: 'Player/Scroll[/Mouse/scroll]'
+  - m_PersistentCalls:
+      m_Calls: []
+    m_ActionId: 3d928373-80b1-4dbd-b38b-b1def6e1d3ce
+    m_ActionName: 'Player/Aim[/Mouse/rightButton]'
   m_NeverAutoSwitchControlSchemes: 0
   m_DefaultControlScheme: 
   m_DefaultActionMap: Player
@@ -25272,30 +25276,37 @@ MonoBehaviour:
   moveSpeed: 7
   jumpSpeed: 8
   jumpDuration: 0.2
-  coyoteTime: 0.15
   gravity: 15
   slideGravity: 5
   airControlRate: 5
   airFriction: 0.5
   groundFriction: 100
-  camTransform: {fileID: 8502245673613930044}
   slopeLimit: 80
   useLocalMomentum: 1
+  camTransform: {fileID: 8502245673613930044}
+  coyoteTime: 0.15
+  rotSpeed: 10
+  playerModel: {fileID: 1783116865907381493}
   dashDistance: 6.5
   dashDuration: 0.36
   dashCost: 20
-  canDash: 0
+  dashInvulnerableStart: 0
+  dashInvulnerableDuration: 0.25
   dust: {fileID: 3094855624190052080, guid: 599ee8266d1042a4d99140990e13221c, type: 3}
-  rotSpeed: 10
-  playerModel: {fileID: 1783116865907381493}
-  normalCombo: {fileID: 11400000, guid: 5410044dba8a5d44eb46f85f2268bb18, type: 2}
-  airCombo: {fileID: 11400000, guid: de8886feca16a934f90ecb3d76375df1, type: 2}
-  isRange: 0
+  normalCombo: {fileID: 11400000, guid: b61c8d184f39baa46b88647ea3f70918, type: 2}
+  attackMoveBlockMask:
+    serializedVersion: 2
+    m_Bits: 7168
+  stopAtEnemyHurtboxes: 1
+  stopLungeAtLedges: 1
+  ledgeCheckDistance: 0.6
+  attackMoveSkin: 0.03
   firePoint: {fileID: 8836355678148817484}
   shootData: {fileID: 0}
   whatIsHitable:
     serializedVersion: 2
     m_Bits: 7424
+  aimMoveSpeedMultiplier: 0.6
   maxSkillSlot: 4
   skills:
   - {fileID: 0}
@@ -25312,31 +25323,11 @@ MonoBehaviour:
   sfxVolume: 0.8
   showDebug: 0
   hitboxPrefab: {fileID: 65547742025389114, guid: b60a9548e8b1aba4497aeaf2c3ebe7a9, type: 3}
-  hasUsedAirAttack: 0
+  canDash: 0
   isPerformingAct: 0
   blockVelocity: 0
-  lockOnTarget: {fileID: 0}
---- !u!114 &2926181798383609381
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6317290452092611868}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 18128f46fa640014991dc7c2133b03ff, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerStatsManager
-  characterDefinition: {fileID: 11400000, guid: f5a87ef9a34693b4d895b4b11db4ecc8, type: 2}
-  statsConfig: {fileID: 11400000, guid: 6cf73245c6b688249832990c47c019d7, type: 2}
-  upgradePoints: 0
-  staminaRegenRate: 10
-  staminaRegenDelay: 1
-  manaRegenRate: 2
-  manaRegenDelay: 0.25
-  healthRegenRate: 2
-  healthRegenDelay: 0.5
+  canMoveWhileActing: 0
+  lockOnTarget: {fileID: 7229695871523193325}
 --- !u!114 &7948197090427199833
 MonoBehaviour:
   m_ObjectHideFlags: 0

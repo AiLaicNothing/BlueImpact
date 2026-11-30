@@ -7,30 +7,37 @@ public class P_Skill_AState : PlayerState
     int skillIndex;
 
     float timer;
-    bool isCasting = true;
-    bool firstCast = true;
+    bool isCasting;
     Vector3 saveTargetPoint;
+
     public override void OnEnter()
     {
-        //--> Check thatk skill is not null
+        isCasting = false;
+        timer = 0f;
+
+        //--> Check that skill is not null
         if (currentSkill == null)
         {
             player.ChangeActionState(player.iddle_AState);
             return;
         }
-        if (!player.IsSkillReady(skillIndex))
+
+        //--> Long casting skills (ex: Final Sword) force the player back into this state
+        //    while their prefab is alive. That re-entry must NOT cast or consume again.
+        if (currentSkill.longCasting && !player.IsSkillReady(skillIndex))
         {
-            firstCast = false;
+            ApplyMovementRules();
+            return;
         }
-        else firstCast = true;
-        if (currentSkill.longCasting)
+
+        //--> Skills require the player to be grounded
+        if (!player.IsGrounded())
         {
-            if (!firstCast)
-            {   
-                return;
-            }
+            player.ChangeActionState(player.iddle_AState);
+            return;
         }
-        //--> Check that the is not in cooldown
+
+        //--> Check that the skill is not in cooldown
         if (!player.IsSkillReady(skillIndex))
         {
             player.ChangeActionState(player.iddle_AState);
@@ -38,32 +45,31 @@ public class P_Skill_AState : PlayerState
         }
 
         //--> Check if the player has enough resources to cast
-        //if (!player.PlayerStatsManager.CanConsume(currentSkill.resourceType, currentSkill.cost))
-        //{
-        //    Debug.Log($"No hay {currentSkill.resourceType} para {currentSkill.name} [Skill]");
-        //    player.ChangeActionState(player.iddle_AState);
-        //    return;
-        //}
-
         if (!player._Stats.CanConsume(currentSkill.statsType, currentSkill.cost))
         {
-            Debug.Log($"No hay {currentSkill.resourceType} para {currentSkill.name} [Skill]");
+            Debug.Log($"No hay {currentSkill.statsType} para {currentSkill.name} [Skill]");
             player.ChangeActionState(player.iddle_AState);
             return;
         }
 
-        //player.PlayerStatsManager.Consume(currentSkill.resourceType, currentSkill.cost);
+        //--> COMMIT: pay the cost AND start the cooldown at the same moment.
+        //    Before, the cost was paid here but the cooldown only started after castTime,
+        //    so during the whole cast the skill still counted as "ready" and could be
+        //    cast (and paid) again: cancelling with dash, or re-entering the state,
+        //    drained the resource with no cooldown.
         player._Stats.ConsumeStat(currentSkill.statsType, currentSkill.cost);
+        player.TriggerCooldown(skillIndex);
 
         player.isPerformingAct = true;
 
         isCasting = true;
         timer = currentSkill.castTime;
 
+        ApplyMovementRules();
+
         saveTargetPoint = player.GetViewPoint();
 
         //--> call animator and play the animation name of casting
-        //player.Animator.Play(currentSkill.castAnimation);
         if (player.Anim != null)
         {
             int skill = Animator.StringToHash($"{currentSkill.castAnimation}");
@@ -81,16 +87,25 @@ public class P_Skill_AState : PlayerState
 
     public override void OnUpdate()
     {
+        if (currentSkill == null)
+        {
+            player.ChangeActionState(player.iddle_AState);
+            return;
+        }
+
         //--> If casting
         if (isCasting)
         {
             //--> If player dash interrupt and cancel the skill casting
+            //    (cost and cooldown are already spent, so this can't be abused)
             if (player.Input.hasDashed)
             {
                 player.ChangeActionState(player.dash_AState);
                 return;
             }
         }
+
+        ApplyMovementRules();
 
         timer -= Time.deltaTime;
 
@@ -100,21 +115,19 @@ public class P_Skill_AState : PlayerState
             {
                 isCasting = false;
 
-                //player.Animator.Play(currentSkill.actionAnimation);
-
                 // Execute skill logic
                 player.UseSkill(skillIndex, saveTargetPoint);
 
-                // Set cooldown
+                // Restart the cooldown from the execution moment (keeps the old cooldown timing)
                 player.TriggerCooldown(skillIndex);
 
-                // Optional: short action duration
-                // This is the duration of the casting???
+                // Short action duration after the skill is executed
                 timer = currentSkill.actionTime;
             }
             else
             {
                 player.ChangeActionState(player.iddle_AState);
+                return;
             }
         }
 
@@ -123,8 +136,10 @@ public class P_Skill_AState : PlayerState
 
     public override void OnExit()
     {
+        isCasting = false;
         player.isPerformingAct = false;
         player.blockVelocity = false;
+        player.canMoveWhileActing = false;
         base.OnExit();
     }
 
@@ -132,5 +147,23 @@ public class P_Skill_AState : PlayerState
     {
         currentSkill = desiredSkill;
         skillIndex = index;
+    }
+
+    //--> canMoveWhileCasting = true  -> normal movement keeps running during the whole state
+    //    canMoveWhileCasting = false -> the player stays still while casting. After the skill
+    //                                   executes the skill itself controls the velocity
+    //                                   (dashes, jumps, etc. still work).
+    private void ApplyMovementRules()
+    {
+        if (currentSkill != null && currentSkill.canMoveWhileCasting)
+        {
+            player.canMoveWhileActing = true;
+            player.blockVelocity = false;
+        }
+        else
+        {
+            player.canMoveWhileActing = false;
+            if (isCasting) player.blockVelocity = true;
+        }
     }
 }

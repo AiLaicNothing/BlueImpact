@@ -8,6 +8,7 @@ public class P_Dash_AState : PlayerState
     private Vector3 dashDir;
     private float dashSpeed;
     private bool dashStarted;
+    private bool invulnerabilityGranted;
     private TrailRenderer trail;
     private ParticleSystem trailParticles;
     public override void OnEnter()
@@ -52,6 +53,7 @@ public class P_Dash_AState : PlayerState
         player._Stats.ConsumeStat(StatsType.Stamina, (int)player.DashCost);
 
         dashStarted = true;
+        invulnerabilityGranted = false;
 
         timer = player.DashDuration;
         dashSpeed = player.DashDistance / player.DashDuration;
@@ -105,9 +107,18 @@ public class P_Dash_AState : PlayerState
             return;
 
         timer -= Time.deltaTime;
-        if(trail != null)trail.enabled = true;
+
+        //--> I-frames: open the invulnerable window once the dash reaches its start time
+        float elapsed = player.DashDuration - timer;
+        if (!invulnerabilityGranted && elapsed >= player.DashInvulnerableStart)
+        {
+            invulnerabilityGranted = true;
+            player.GrantInvulnerability(player.DashInvulnerableDuration);
+        }
+
+        if (trail != null) trail.enabled = true;
         if (trail != null) trailParticles.Play();
-        
+
         // Preserve vertical velocity so gravity continues working
         float currentYVelocity = player.Rb.linearVelocity.y;
 
@@ -135,8 +146,8 @@ public class P_Dash_AState : PlayerState
         velocity.z = 0f;
 
         if (trail != null) trail.enabled = false;
-        if (trail != null) trailParticles.Stop(); 
-        
+        if (trail != null) trailParticles.Stop();
+
         player.Rb.linearVelocity = velocity;
 
         player.isPerformingAct = false;

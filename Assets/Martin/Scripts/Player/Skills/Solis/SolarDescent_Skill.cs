@@ -28,7 +28,7 @@ public class SolarDescent_Skill : Skill
     public override string GetMagicScaling() => hitData != null ? $"{hitData.magicalScale * 100:F0}%" : "";
     public override void ExecuteSkill(PlayerControl player, Vector3 targetPoint, Vector3 lockTargetPos)
     {
-        player.StartCoroutine(Descent(player,targetPoint,lockTargetPos));
+        player.StartCoroutine(Descent(player, targetPoint, lockTargetPos));
     }
 
     IEnumerator Descent(PlayerControl player, Vector3 targetPoint, Vector3 lockTargetPos)
@@ -68,7 +68,7 @@ public class SolarDescent_Skill : Skill
         Vector3 center = spawnPos + dir * (player.Model.localScale.z / 2f);
 
         Vector3 halfExtents = new Vector3(player.Model.localScale.x / 2f, player.Model.localScale.y / 2f, player.Model.localScale.z / 2f);
-         
+
 
         player.Rb.linearVelocity = downForce;
 
@@ -125,7 +125,7 @@ public class SolarDescent_Skill : Skill
 
     void OnGroundImpact(PlayerControl player, Vector3 targetPoint, Vector3 lockTargetPos)
     {
-        GameObject vfx2 = Instantiate(groundShockwavePrefab, new Vector3(player.Model.position.x, player.Model.position.y -0.5f, player.Model.position.z), Quaternion.identity);
+        GameObject vfx2 = Instantiate(groundShockwavePrefab, new Vector3(player.Model.position.x, player.Model.position.y - 0.5f, player.Model.position.z), Quaternion.identity);
 
         Vector3 finalTarget;
 
@@ -147,7 +147,7 @@ public class SolarDescent_Skill : Skill
 
         DamageInfo info = new DamageInfo
         {
-            damage = ((player.PlayerStatsManager.GetActualValue(StatType.DañoFísico) * hitData.physicalScale) + (player.PlayerStatsManager.GetActualValue(StatType.DañoMágico) * hitData.magicalScale)),
+            damage = player.CalculateDamage(hitData.physicalScale, hitData.magicalScale),
             hitDirection = dir,
             throwType = hitData.throwType,
             stunDuration = hitData.stunDuration,

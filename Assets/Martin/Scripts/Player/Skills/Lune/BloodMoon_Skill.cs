@@ -33,7 +33,7 @@ public class BloodMoon_Skill : Skill
 
     public override void ExecuteSkill(PlayerControl player, Vector3 targetPoint, Vector3 lockTargetPos)
     {
-       player.StartCoroutine( SummonMoon(player, targetPoint, lockTargetPos));
+        player.StartCoroutine(SummonMoon(player, targetPoint, lockTargetPos));
     }
 
     private IEnumerator SummonMoon(PlayerControl player, Vector3 targetPoint, Vector3 lockTargetPos)
@@ -119,7 +119,7 @@ public class BloodMoon_Skill : Skill
         projectionObjectSave.transform.position = spawnPos;
 
         //SetProjectionColor(new Color(1f, 1f, 1f, 0.2f));
-        if (!player.PlayerStatsManager.CanConsume(resourceType, cost))
+        if (!player._Stats.CanConsume(statsType, cost))
         {
             //DestroyProjectionObject();
         }

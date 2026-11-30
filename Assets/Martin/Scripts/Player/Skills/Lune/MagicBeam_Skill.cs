@@ -218,7 +218,7 @@ public class MagicBeam_Skill : Skill
         projectionObjectSave.transform.rotation = rot;
 
         SetProjectionColor(new Color(1f, 1f, 1f, 0.2f));
-        if (!player.PlayerStatsManager.CanConsume(resourceType, cost))
+        if (!player._Stats.CanConsume(statsType, cost))
         {
             DestroyProjectionObject();
         }

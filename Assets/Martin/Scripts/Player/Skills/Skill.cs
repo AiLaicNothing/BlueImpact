@@ -18,7 +18,6 @@ public abstract class Skill : ScriptableObject
     //public CharacterType ownerCharacter;
 
     [Header("Cost")]
-    public StatType resourceType;
     public StatsType statsType;
     public int cost;
 
@@ -28,6 +27,8 @@ public abstract class Skill : ScriptableObject
     public float actionTime;
     public bool haveProjection;
     public bool longCasting;
+    [Tooltip("If true the player can keep moving while the skill is being cast. If false the player stays still during the cast.")]
+    public bool canMoveWhileCasting = false;
     [Header("Animation")]
     public string castAnimation;
     public string actionAnimation;
@@ -159,4 +160,4 @@ public abstract class Skill : ScriptableObject
     public virtual void CreateProjection(PlayerControl player) { return; }
     public virtual void UpdateProjectionPosition(PlayerControl player, Vector3 targetPoint, Vector3 lockTargetPos) { return; }
     public virtual void DestroyProjectionObject() { return; }
-}
+}

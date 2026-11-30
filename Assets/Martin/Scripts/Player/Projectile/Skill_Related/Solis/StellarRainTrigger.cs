@@ -7,6 +7,7 @@ public class StellarRainTrigger : MonoBehaviour
     public GameObject crystalsImpact;
     public GameObject parent;
     private List<ParticleCollisionEvent> collisionEvents = new List<ParticleCollisionEvent>();
+
     [Header("Magic Circle Configurations")]
     [SerializeField] Image startCircle;
     private ParticleSystem floeParticles;
@@ -14,11 +15,13 @@ public class StellarRainTrigger : MonoBehaviour
     private float currentOffset = 0f;
     private float timer = 0f;
     private float timer2 = 0f;
+
     [Header("Damage")]
     public float radius;
     public LayerMask enemyLayer;
     private DamageInfo info;
     public GameObject damageSFX;
+
     private void Awake()
     {
         floeParticles = GetComponent<ParticleSystem>();
@@ -31,7 +34,7 @@ public class StellarRainTrigger : MonoBehaviour
         floeParticles.Stop();
         info = new DamageInfo
         {
-            damage = ((player.PlayerStatsManager.GetActualValue(StatType.DañoFísico) * hitData.physicalScale) + (player.PlayerStatsManager.GetActualValue(StatType.DañoFísico) * hitData.magicalScale)),
+            damage = player.CalculateDamage(hitData.physicalScale, hitData.magicalScale),
             throwType = hitData.throwType,
             stunDuration = hitData.stunDuration,
             keepInAir = hitData.keepInAir,
@@ -88,7 +91,7 @@ public class StellarRainTrigger : MonoBehaviour
                 Destroy(crystals, 1f);
             }
         }
-            
+
         IDamageable dmg = other.GetComponent<IDamageable>();
         if (dmg != null)
         {
@@ -100,8 +103,8 @@ public class StellarRainTrigger : MonoBehaviour
             {
             }
         }
-        
-        
+
+
     }
     private void DealDamage()
     {

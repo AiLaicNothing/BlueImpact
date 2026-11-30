@@ -52,97 +52,85 @@ public class P_Iddle_AState : PlayerState
             }
         }
 
-        if (player.Input.AttackBuffered)
+        //===================== ATTACKS =====================
+        //--> Attacks require the player to be grounded. If pressed in the air the input
+        //    stays buffered, so it still triggers if the player lands inside the buffer window.
+        if (player.Input.AttackBuffered && player.IsGrounded())
         {
             var type = player.Input.bufferedAttackType;
 
-            player.Input.UseAttackBufer();
-
-            //--> Input [F] melee atatack for both of them [Melee/Range]
-            if (type == AttackInputType.Melee)
+            //--> Ranged character holding aim + left click = shoot
+            if (type == AttackInputType.Primary && player.IsAiming)
             {
-                //--> If is not touching the ground and has not attacked in the air
-                if (!player.IsGrounded() && !player.hasUsedAirAttack)
+                //--> Respect the fire rate (timeBtwShot); keep the input buffered until ready
+                if (player.shoot_AState.IsReady)
                 {
-                    //-->Do airAttack
-                    player.ChangeActionState(player.airAttackAState);
-                }
-                else if (player.IsGrounded())
-                {
-                    //-->Do grounded attack
-                    player.ChangeActionState(player.attack_AState);
-                }
-            }
-
-            //--> Input is mouse left button
-            if (type == AttackInputType.Primary)
-            {
-                //--> If player is range do shoot else do melee attack
-                if (player.IsRange)
-                {
+                    player.Input.UseAttackBufer();
                     player.ChangeActionState(player.shoot_AState);
+                    return;
                 }
-                else
-                {
-                    if (!player.IsGrounded() && !player.hasUsedAirAttack)
-                    {
-                        player.ChangeActionState(player.airAttackAState);
-                    }
-                    else if (player.IsGrounded())
-                    {
-                        player.ChangeActionState(player.attack_AState);
-                    }
-                }
-                return;
-
             }
-
+            //--> Left click (not aiming) or [F]: melee attack, for both melee and ranged characters
+            else if (type == AttackInputType.Primary || type == AttackInputType.Melee)
+            {
+                player.Input.UseAttackBufer();
+                player.ChangeActionState(player.attack_AState);
+                return;
+            }
         }
+
+        //===================== SKILLS =====================
         int index = player.Input.skillPressedIndex;
+
         if (isProjecting)
         {
             var skill = player.GetSkill(trueIndex);
+
+            //--> Skills require the player to be grounded: cancel the projection if we left the ground
+            if (skill == null || !player.IsGrounded())
+            {
+                if (skill != null) skill.DestroyProjectionObject();
+                trueIndex = -1;
+                isProjecting = false;
+                return;
+            }
+
             if (player.Input.skillCanceled)
             {
                 skill.DestroyProjectionObject();
                 player.skill_AState.SetSkill(skill, trueIndex);
-                player.blockVelocity = true;
-                player.ChangeActionState(player.skill_AState);
                 trueIndex = -1;
                 isProjecting = false;
+                player.ChangeActionState(player.skill_AState);
             }
             else
             {
-                Vector3 lockTargetPos = Vector3.zero;
-                if (player.lockOnTarget != null && player.lockOnTarget.isTargeting && player.lockOnTarget.CurrentTarget != null)
-                {
-                    lockTargetPos = player.lockOnTarget.CurrentTarget.position;
-                }
-                skill.UpdateProjectionPosition(player, player.GetViewPoint(), lockTargetPos);
+                skill.UpdateProjectionPosition(player, player.GetViewPoint(), GetLockTargetPos());
             }
             return;
         }
 
-        if (index != -1)
+        //--> Skills require the player to be grounded (the press stays until the key is released)
+        if (index != -1 && player.IsGrounded())
         {
-            trueIndex = index;
-            Debug.Log($"Player: Try change to skill state {index}");
             var skill = player.GetSkill(index);
 
             if (skill != null && player.IsSkillReady(index))
             {
+                Debug.Log($"Player: Try change to skill state {index}");
+
+                //--> One press = one cast
+                player.Input.UseSkillPress();
+                trueIndex = index;
+
                 if (skill.haveProjection)
                 {
-                    skill.CreateProjection(player); 
-                    Vector3 lockTargetPos = Vector3.zero;
-                    if (player.lockOnTarget != null && player.lockOnTarget.isTargeting && player.lockOnTarget.CurrentTarget != null)
-                    {
-                        lockTargetPos = player.lockOnTarget.CurrentTarget.position;
-                    }
-                    skill.UpdateProjectionPosition(player, player.GetViewPoint(), lockTargetPos);
+                    skill.CreateProjection(player);
+                    skill.UpdateProjectionPosition(player, player.GetViewPoint(), GetLockTargetPos());
                     isProjecting = true;
                     return;
                 }
+
                 player.skill_AState.SetSkill(skill, index);
                 player.ChangeActionState(player.skill_AState);
                 return;
@@ -150,6 +138,15 @@ public class P_Iddle_AState : PlayerState
         }
 
         base.OnUpdate();
+    }
+
+    Vector3 GetLockTargetPos()
+    {
+        if (player.lockOnTarget != null && player.lockOnTarget.isTargeting && player.lockOnTarget.CurrentTarget != null)
+        {
+            return player.lockOnTarget.CurrentTarget.position;
+        }
+        return Vector3.zero;
     }
 
     void Idle2()

@@ -8,7 +8,7 @@ public class TauntIllusion_Skill : Skill
     [SerializeField] GameObject objectToPlace;
     [SerializeField] private GameObject projectionObject;
     GameObject projectionObjectSave;
-    private HashSet<Vector3> occupiedPositions = new HashSet<Vector3>();    
+    private HashSet<Vector3> occupiedPositions = new HashSet<Vector3>();
     bool exist = false;
     [SerializeField] private Vector3 projectionOffset;
     [SerializeField] private Material projectionMat;
@@ -19,25 +19,7 @@ public class TauntIllusion_Skill : Skill
 
     public override void CreateProjection(PlayerControl player)
     {
-        //projectionObject.GetComponent<Collider>().enabled = false;
         projectionObjectSave = Instantiate(projectionObject);
-        /*Renderer[] renderers = projectionObjectSave.GetComponentsInChildren<Renderer>();
-        foreach (Renderer renderer in renderers)
-        {
-            Material mat = renderer.sharedMaterial;
-            Color color = mat.color;
-            color.a = 0.5f;
-            mat.color = color;
-
-            mat.SetFloat("_Mode", 2);
-            mat.SetInt("_ScrBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            mat.SetInt("ZWrite", 0);
-            mat.DisableKeyword("_ALPHATEST_ON");
-            mat.EnableKeyword("_ALPHABLEND_ON");
-            mat.DisableKeyword("ALPHAPREMULTIPLY_ON");
-            mat.renderQueue = 3000;
-        }*/
     }
     public override void UpdateProjectionPosition(PlayerControl player, Vector3 targetPoint, Vector3 lockTargetPos)
     {
@@ -56,11 +38,11 @@ public class TauntIllusion_Skill : Skill
         {
             //SetProjectionColor(new Color(1f, 1f, 1f, 0.3f));                
         }
-        if (!player.PlayerStatsManager.CanConsume(resourceType, cost))
+        if (!player._Stats.CanConsume(statsType, cost))
         {
             DestroyProjectionObject();
         }
-        
+
     }
     void SetProjectionColor(Color color)
     {
@@ -84,7 +66,7 @@ public class TauntIllusion_Skill : Skill
     }
     public override void DestroyProjectionObject()
     {
-        if(projectionObjectSave != null) Destroy(projectionObjectSave); 
+        if (projectionObjectSave != null) Destroy(projectionObjectSave);
     }
     void DestroyObject(Vector3 placementPosition, GameObject prefab)
     {

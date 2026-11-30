@@ -135,9 +135,9 @@ public class Freeze_Skill : Skill
 
         projectionObjectSave.transform.position = point;
         projectionObjectSave.transform.rotation = player.Model.rotation;
-        
+
         //SetProjectionColor(projectioColor);
-        if (!player.PlayerStatsManager.CanConsume(resourceType, cost))
+        if (!player._Stats.CanConsume(statsType, cost))
         {
             DestroyProjectionObject();
         }

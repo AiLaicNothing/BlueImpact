@@ -5,10 +5,14 @@ public class P_Attack_AState : PlayerState
     public P_Attack_AState(PlayerControl player) : base(player) { }
 
     int comboIndex;
-    float timer;
-    bool canCombo;
+    float elapsed;
     bool hasHit;
-    bool hasSpawnedVfx;
+
+    //--> A melee input pressed during this step, waiting for the combo window to open.
+    //    Before, an input pressed earlier than (comboWindowStart - attackBufferTime) was lost,
+    //    which made combos feel unresponsive / need mashing.
+    bool nextQueued;
+
     public override void OnEnter()
     {
         comboIndex = 0;
@@ -20,7 +24,6 @@ public class P_Attack_AState : PlayerState
 
     public override void OnUpdate()
     {
-        //if (player.Input.hasDashed && player.HasStamina(player.DashCost))
         if (player.Input.hasDashed)
         {
             player.ChangeActionState(player.dash_AState);
@@ -29,10 +32,9 @@ public class P_Attack_AState : PlayerState
 
         var attackSteps = player.NormalCombo.attackSteps[comboIndex];
 
-        timer -= Time.deltaTime;
+        elapsed += Time.deltaTime;
 
-        float elapsed = attackSteps.duration - timer;
-
+        //--> Steer toward the input until the hit lands (the lunge follows this rotation)
         if (elapsed < attackSteps.hitTime)
         {
             Vector2 inputDir = player.Input.moveInput.normalized;
@@ -44,55 +46,43 @@ public class P_Attack_AState : PlayerState
             }
         }
 
-        if (!hasSpawnedVfx && elapsed >= attackSteps.vfxSpawnTime)
-        {
-            //player.PlayAttackVfxLocal(comboIndex, true);
-            //player.RequestAttackVfx(comboIndex, true);
-            hasSpawnedVfx = true;
-        }
-
         if (elapsed >= attackSteps.hitTime && !hasHit)
         {
-            player.DoHit(comboIndex, true);
+            player.DoHit(comboIndex);
             hasHit = true;
         }
 
-        //--> Check if it can continue combo / recive input window to continue
-        if (elapsed >= attackSteps.comboWindowStart && elapsed <= attackSteps.comboWindowEnd)
+        bool hasNextStep = comboIndex < player.NormalCombo.attackSteps.Length - 1;
+
+        //--> Queue the next attack as soon as the player presses it during this step
+        //    (A shoot input, aim + left click, is left buffered so it fires once the combo ends)
+        if (hasNextStep && !nextQueued && player.Input.AttackBuffered && CheckMeleeInput(player.Input.bufferedAttackType))
         {
-            canCombo = true;
-        }
-
-        //--> Check if recive input to continue combo
-        if (canCombo && player.Input.AttackBuffered)
-        {
-            var type = player.Input.bufferedAttackType;
-
-            if (!CheckMeleeInput(type))
-            {
-                return;
-            }
-
             player.Input.UseAttackBufer();
-
-            if (comboIndex < player.NormalCombo.attackSteps.Length - 1)
-            {
-                comboIndex++;
-                StartAttack();
-                return;
-            }
+            nextQueued = true;
         }
 
-        //--> The attack end when the window to continue combo end
-        if (elapsed > attackSteps.comboWindowEnd)
+        //--> Continue the combo once the window is open
+        if (nextQueued && elapsed >= attackSteps.comboWindowStart && elapsed <= attackSteps.comboWindowEnd)
+        {
+            comboIndex++;
+            StartAttack();
+            return;
+        }
+
+        //--> The step ends after its duration AND after its combo window
+        if (elapsed > Mathf.Max(attackSteps.duration, attackSteps.comboWindowEnd))
         {
             player.ChangeActionState(player.iddle_AState);
+            return;
         }
+
         base.OnUpdate();
     }
+
     public override void OnExit()
     {
-
+        player.StopAttackMove();
         player.isPerformingAct = false;
         player.blockVelocity = false;
         base.OnExit();
@@ -102,10 +92,9 @@ public class P_Attack_AState : PlayerState
     {
         var attackSteps = player.NormalCombo.attackSteps[comboIndex];
 
-        timer = attackSteps.duration;
-        canCombo = false;
+        elapsed = 0f;
         hasHit = false;
-        hasSpawnedVfx = false;
+        nextQueued = false;
 
         if (player.Anim != null)
         {
@@ -135,7 +124,6 @@ public class P_Attack_AState : PlayerState
         player.StartAttackMove(attackSteps, lockTargetPos);
 
         Debug.Log($"Player attacked with {attackSteps.name}");
-
     }
 
     private bool CheckMeleeInput(AttackInputType type)
@@ -145,7 +133,8 @@ public class P_Attack_AState : PlayerState
             return true;
         }
 
-        if (!player.IsRange && type == AttackInputType.Primary)
+        //--> Left click is melee unless a ranged character is aiming
+        if (type == AttackInputType.Primary && !player.IsAiming)
         {
             return true;
         }

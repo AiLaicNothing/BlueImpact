@@ -131,7 +131,8 @@ public class RespawnManager : MonoBehaviour
         {
             playerControl.isDead = false;
 
-            var statsManager = playerControl.PlayerStatsManager;
+            // PlayerStatsManager (old stats) is still used by the checkpoint / upgrade UI
+            var statsManager = playerControl.GetComponent<PlayerStatsManager>();
 
             if (statsManager != null)
             {

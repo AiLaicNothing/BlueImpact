@@ -8,7 +8,6 @@ public class P_Stats_UI : MonoBehaviour
     [SerializeField] private Slider manaSlider;
 
     private PlayerControl player;
-    private PlayerStatsManager statsManager;
     private CharacterStats stats;
     private bool hasFoundPlayer;
 
@@ -29,14 +28,13 @@ public class P_Stats_UI : MonoBehaviour
     private void SetPlayer(PlayerControl playerControl)
     {
         player = playerControl;
-        statsManager = playerControl.GetComponent<PlayerStatsManager>();
         stats = playerControl.GetComponent<CharacterStats>();
     }
 
 
     private void UpdateSliders()
     {
-        if (player == null || stats == null) return;  
+        if (player == null || stats == null) return;
 
         UpdateHp();
         UpdateStamina();
@@ -45,8 +43,6 @@ public class P_Stats_UI : MonoBehaviour
 
     private void UpdateHp()
     {
-        //hpSlider.value = (float)statsManager.GetActualValue(StatType.Vida) / statsManager.GetMaxValue(StatType.Vida);
-
         if (hpSlider == null || stats.MaxHp <= 0) return;
 
         hpSlider.value = (float)stats.CurrentHp / stats.MaxHp;
@@ -54,8 +50,6 @@ public class P_Stats_UI : MonoBehaviour
 
     private void UpdateStamina()
     {
-        //staminaSlider.value = (float)statsManager.GetActualValue(StatType.Estamina) / statsManager.GetMaxValue(StatType.Estamina);
-
         if (staminaSlider == null || stats.MaxStamina <= 0) return;
 
         staminaSlider.value = (float)stats.CurrentStamina / stats.MaxStamina;
@@ -63,8 +57,6 @@ public class P_Stats_UI : MonoBehaviour
 
     private void UpdateMana()
     {
-        //manaSlider.value = (float)statsManager.GetActualValue(StatType.Maná) / statsManager.GetMaxValue(StatType.Maná);
-
         if (manaSlider == null || stats.MaxMp <= 0) return;
 
         manaSlider.value = (float)stats.CurrentMp / stats.MaxMp;

@@ -4981,9 +4981,10 @@ GameObject:
   - component: {fileID: 5716102108776379440}
   - component: {fileID: 3352922391594611770}
   - component: {fileID: 6635515724564619875}
-  - component: {fileID: 3598061137925226857}
-  - component: {fileID: 2832571357547982253}
   - component: {fileID: 1095799146836843656}
+  - component: {fileID: 3598061137925226857}
+  - component: {fileID: 7823255446661782776}
+  - component: {fileID: 2832571357547982253}
   m_Layer: 7
   m_Name: Lune_2.0
   m_TagString: Player
@@ -5111,6 +5112,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerInputHandler
   attackBufferTime: 0.2
+  aimActionName: Aim
 --- !u!114 &8434905718895807680
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5392,6 +5394,22 @@ MonoBehaviour:
         m_CallState: 2
     m_ActionId: a2d8f27a-4904-4c0c-8c0b-251c1a07f4fb
     m_ActionName: 'Player/Scroll[/Mouse/scroll]'
+  - m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 1449438260917658117}
+        m_TargetAssemblyTypeName: PlayerInputHandler, Assembly-CSharp
+        m_MethodName: OnAiming
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+    m_ActionId: 3d928373-80b1-4dbd-b38b-b1def6e1d3ce
+    m_ActionName: 'Player/Aim[/Mouse/rightButton]'
   m_NeverAutoSwitchControlSchemes: 0
   m_DefaultControlScheme: 
   m_DefaultActionMap: Player
@@ -5412,30 +5430,37 @@ MonoBehaviour:
   moveSpeed: 7
   jumpSpeed: 8
   jumpDuration: 0.2
-  coyoteTime: 0.15
   gravity: 15
   slideGravity: 5
   airControlRate: 5
   airFriction: 0.5
   groundFriction: 100
-  camTransform: {fileID: 1727203591392488514}
   slopeLimit: 80
   useLocalMomentum: 1
+  camTransform: {fileID: 1727203591392488514}
+  coyoteTime: 0.15
+  rotSpeed: 10
+  playerModel: {fileID: 7197510328609456854}
   dashDistance: 6.5
   dashDuration: 0.36
   dashCost: 20
-  canDash: 0
+  dashInvulnerableStart: 0
+  dashInvulnerableDuration: 0.25
   dust: {fileID: 3094855624190052080, guid: 599ee8266d1042a4d99140990e13221c, type: 3}
-  rotSpeed: 10
-  playerModel: {fileID: 7197510328609456854}
   normalCombo: {fileID: 11400000, guid: b3d0a4e1ca080734c9703b773250b27a, type: 2}
-  airCombo: {fileID: 11400000, guid: 2895de9264fc06c4bbd7aac2749d585c, type: 2}
-  isRange: 1
+  attackMoveBlockMask:
+    serializedVersion: 2
+    m_Bits: 7168
+  stopAtEnemyHurtboxes: 1
+  stopLungeAtLedges: 1
+  ledgeCheckDistance: 0.6
+  attackMoveSkin: 0.03
   firePoint: {fileID: 5698698199386901695}
   shootData: {fileID: 11400000, guid: 70e6b130d22b8184399950c3aba81a1d, type: 2}
   whatIsHitable:
     serializedVersion: 2
     m_Bits: 7424
+  aimMoveSpeedMultiplier: 0.6
   maxSkillSlot: 4
   skills:
   - {fileID: 0}
@@ -5452,9 +5477,10 @@ MonoBehaviour:
   sfxVolume: 0.8
   showDebug: 0
   hitboxPrefab: {fileID: 65547742025389114, guid: b60a9548e8b1aba4497aeaf2c3ebe7a9, type: 3}
-  hasUsedAirAttack: 0
+  canDash: 0
   isPerformingAct: 0
   blockVelocity: 0
+  canMoveWhileActing: 0
   lockOnTarget: {fileID: 0}
 --- !u!114 &3352922391594611770
 MonoBehaviour:
@@ -5497,6 +5523,24 @@ MonoBehaviour:
   obstacleLayer:
     serializedVersion: 2
     m_Bits: 7168
+--- !u!114 &1095799146836843656
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4350080309363066840}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01a03348938b9e74a9187dcc219d518c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CharacterStats
+  currentHp: 0
+  hpRegen: 3
+  currentMp: 0
+  mpRegen: 6
+  currentStamina: 0
+  staminaRegen: 4
 --- !u!114 &3598061137925226857
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5528,6 +5572,31 @@ MonoBehaviour:
   cameraLockSpeed: 360
   modelLockSpeed: 500
   debugLockOn: 0
+--- !u!114 &7823255446661782776
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4350080309363066840}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9fa18993a7b46a14f9db74ff3bec7600, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerAim_Controller
+  aimCamera: {fileID: 2675152219652261206}
+  normalCamera: {fileID: 2048765309114527423}
+  cameraController: {fileID: 5855645726015471829}
+  aimCameraOffset: {x: 0.6, y: -0.4, z: -1.6}
+  aimFieldOfView: 55
+  avoidObstacles: 1
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 7168
+  collisionRadius: 0.2
+  minDistanceFromObstacles: 0.1
+  modelTurnSpeed: 900
+  crosshair: {fileID: 0}
 --- !u!82 &2832571357547982253
 AudioSource:
   m_ObjectHideFlags: 0
@@ -5625,24 +5694,6 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
---- !u!114 &1095799146836843656
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4350080309363066840}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 01a03348938b9e74a9187dcc219d518c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CharacterStats
-  currentHp: 0
-  hpRegen: 3
-  currentMp: 0
-  mpRegen: 6
-  currentStamina: 0
-  staminaRegen: 4
 --- !u!1 &4368231005558785242
 GameObject:
   m_ObjectHideFlags: 0
@@ -5674,6 +5725,7 @@ Transform:
   m_Children:
   - {fileID: 3179677546170769268}
   - {fileID: 1691932505463153573}
+  - {fileID: 8750943432839719187}
   m_Father: {fileID: 1727203591392488514}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4498209234783937814
@@ -5687,7 +5739,7 @@ GameObject:
   - component: {fileID: 1691932505463153573}
   - component: {fileID: 2048765309114527423}
   m_Layer: 0
-  m_Name: CinemachineCamera
+  m_Name: ThirdPerson_Camera
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6034,6 +6086,81 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
   CustomBlends: {fileID: 0}
+--- !u!1 &7077856174249772267
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8750943432839719187}
+  - component: {fileID: 2675152219652261206}
+  m_Layer: 0
+  m_Name: ThirdPersonAim_Camera
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8750943432839719187
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7077856174249772267}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7154739915020994904}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2675152219652261206
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7077856174249772267}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9dfa5b682dcd46bda6128250e975f58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineCamera
+  Priority:
+    Enabled: 0
+    m_Value: 0
+  OutputChannel: 1
+  StandbyUpdate: 2
+  m_StreamingVersion: 20241001
+  m_LegacyPriority: 0
+  Target:
+    TrackingTarget: {fileID: 0}
+    LookAtTarget: {fileID: 0}
+    CustomLookAtTarget: 0
+  Lens:
+    FieldOfView: 85.27101
+    OrthographicSize: 5
+    NearClipPlane: 0.01
+    FarClipPlane: 1000
+    Dutch: 0
+    ModeOverride: 0
+    PhysicalProperties:
+      GateFit: 2
+      SensorSize: {x: 21.946, y: 16.002}
+      LensShift: {x: 0, y: 0}
+      FocusDistance: 10
+      Iso: 200
+      ShutterSpeed: 0.005
+      Aperture: 16
+      BladeCount: 5
+      Curvature: {x: 2, y: 11}
+      BarrelClipping: 0.25
+      Anamorphism: 0
+  BlendHint: 0
 --- !u!1 &8457834260078739695
 GameObject:
   m_ObjectHideFlags: 0

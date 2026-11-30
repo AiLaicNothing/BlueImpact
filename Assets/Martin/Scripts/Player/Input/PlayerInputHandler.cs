@@ -7,6 +7,12 @@ public class PlayerInputHandler : CharacterInput
     public float attackBufferTime = 0.2f;
     private float attackBufferCounter;
 
+    [Header("Aim")]
+    [Tooltip("Name of the hold action used to aim (Right Mouse) in the PlayerInput actions asset.")]
+    [SerializeField] private string aimActionName = "Aim";
+    private InputAction aimAction;
+    private bool aimFromEvent;
+
     public Vector2 moveInput { get; private set; }
     public bool hasJumped { get; private set; }
     public bool hasDashed { get; private set; }
@@ -59,6 +65,22 @@ public class PlayerInputHandler : CharacterInput
             Debug.LogError("❌ Acción 'Journal' no encontrada");
     }
 
+    private void Start()
+    {
+        //--> Read the aim action straight from the PlayerInput, so it works
+        //    without having to wire a Unity Event in the inspector.
+        var playerInput = GetComponent<PlayerInput>();
+        if (playerInput != null && playerInput.actions != null)
+        {
+            aimAction = playerInput.actions.FindAction(aimActionName);
+        }
+
+        if (aimAction == null)
+        {
+            Debug.LogWarning($"[PlayerInputHandler] Aim action '{aimActionName}' not found. Add it to the input actions or wire OnAiming manually.", this);
+        }
+    }
+
     private void OnDestroy()
     {
         pauseAction?.Disable();
@@ -98,9 +120,10 @@ public class PlayerInputHandler : CharacterInput
         }
     }
 
+    //--> Optional: can still be wired as a Unity Event
     public void OnAiming(InputAction.CallbackContext context)
     {
-        isAiming = context.ReadValueAsButton();
+        aimFromEvent = context.ReadValueAsButton();
     }
 
     public void OnLook(InputAction.CallbackContext context)
@@ -190,6 +213,10 @@ public class PlayerInputHandler : CharacterInput
 
         var pad = Gamepad.current;
         gamepadLookInput = pad != null ? pad.rightStick.ReadValue() : Vector2.zero;
+
+        //--> Aiming is a hold input: true only while the button is held
+        bool actionHeld = aimAction != null && aimAction.enabled && aimAction.IsPressed();
+        isAiming = actionHeld || aimFromEvent;
     }
 
     public void LateUpdate()
@@ -214,6 +241,12 @@ public class PlayerInputHandler : CharacterInput
         bufferedAttackType = AttackInputType.None;
     }
 
+    //--> One press = one cast. Holding the key no longer recasts the skill every time the cooldown ends.
+    public void UseSkillPress()
+    {
+        skillPressedIndex = -1;
+    }
+
     public void ClearInputs()
     {
         moveInput = Vector2.zero;
@@ -222,6 +255,7 @@ public class PlayerInputHandler : CharacterInput
         hasDashed = false;
 
         isAiming = false;
+        aimFromEvent = false;
         lookInput = Vector2.zero;
         gamepadLookInput = Vector2.zero;
         onLockTarget = false;

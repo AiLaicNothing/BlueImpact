@@ -41,7 +41,7 @@ public class SuperNova_Orb : MonoBehaviour
 
         explosionInfo = new DamageInfo
         {
-            damage = ((player.PlayerStatsManager.GetActualValue(StatType.DañoFísico) * explosionData.physicalScale) + (player.PlayerStatsManager.GetActualValue(StatType.DañoMágico) * explosionData.magicalScale)),
+            damage = player.CalculateDamage(explosionData.physicalScale, explosionData.magicalScale),
             throwType = hitData.throwType,
             stunDuration = hitData.stunDuration,
             keepInAir = hitData.keepInAir,
@@ -50,7 +50,7 @@ public class SuperNova_Orb : MonoBehaviour
             knockDownForce = hitData.knockDownForce,
             knockDownForwardScale = hitData.knockDownForwardScale,
             staggerBuild = hitData.staggerCharge
-        };  
+        };
 
         this.player = player.transform;
 

@@ -49,7 +49,8 @@ public class P_Move_State : PlayerState
             player.ChangeState(player.jump_State);
             return;
         }
-        if (player.lockOnTarget.isTargeting)
+        //--> Aiming uses the same strafe animation as lock-on
+        if (player.lockOnTarget.isTargeting || player.IsAiming)
         {
             //Debug.Log("LockON Anim");
             if (player.Anim != null)

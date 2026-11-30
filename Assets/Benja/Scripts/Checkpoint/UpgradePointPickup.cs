@@ -130,18 +130,15 @@ public class UpgradePointPickup : MonoBehaviour, IInteractable
 
     private bool GivePointsToPlayer()
     {
-        PlayerStatsManager playerStats = FindFirstObjectByType<PlayerStatsManager>();
-
         CharacterStatsManager characterStats = CharacterStatsManager.Instance;
 
-        if (playerStats == null || characterStats == null)
+        if (characterStats == null)
         {
             Debug.LogError("[UpgradePointPickup] PlayerStatsManager or CharacterStatsManager not found.", this);
 
             return false;
         }
 
-        playerStats.AddUpgradePoints(upgradePointsReward);
         characterStats.AddStatPoints(upgradePointsReward);
 
         Debug.Log($"+{upgradePointsReward} Upgrade Points obtained.");

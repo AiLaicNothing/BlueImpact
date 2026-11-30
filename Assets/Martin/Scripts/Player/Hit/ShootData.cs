@@ -8,7 +8,6 @@ public class ShootData : ScriptableObject
     public string shootAnimation;
 
     [Header("Cost")]
-    public StatType resourceType;
     public StatsType statsType;
     public int cost;
 

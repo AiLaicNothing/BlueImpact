@@ -7,29 +7,24 @@ using UnityEngine.InputSystem.UI;
 
 public class PlayerControl : Controller, IDamageable
 {
+    #region Events
+
     // Evento global: cualquier sistema puede suscribirse para reaccionar a la muerte
     // (ej. DeathScreenUI, ElevatorEvent) sin acoplarse directamente.
     public static event System.Action OnPlayerDied;
 
+    #endregion
+
+    #region Inspector - Movement
+
+    [Header("Movement")]
     public float moveSpeed = 7;
     public float jumpSpeed = 10;
+
     //Jump duration variables;
     public float jumpDuration = 0.2f;
-    float currentJumpStartTime = 0f;
-    [Header("Coyote Time")]
-    [SerializeField, Min(0f)] private float coyoteTime = 0.15f;
-    private float coyoteExpireTime = float.NegativeInfinity;
-    private float lastGroundedTime = float.NegativeInfinity;
-    private bool hasJumpedSinceGrounded;
-
     public float gravity = 10;
     public float slideGravity = 5f;
-
-    //Jump key variables;
-    bool jumpInputIsLocked = false;
-    bool jumpKeyWasPressed = false;
-    bool jumpKeyWasLetGo = false;
-    bool jumpKeyIsPressed = false;
 
     //How fast the controller can change direction while in the air;
     //Higher values result in more air control;
@@ -39,62 +34,73 @@ public class PlayerControl : Controller, IDamageable
     //'GroundFriction' is used instead, if the controller is grounded;
     public float airFriction = 0.5f;
     public float groundFriction = 100f;
-
-    public Transform camTransform;
-
     public float slopeLimit = 80f;
     public bool useLocalMomentum;
+    public Transform camTransform;
 
-    //Current momentum;
-    protected Vector3 momentum = Vector3.zero;
-
-    //-->Saved from last frame
-    Vector3 savedVel = Vector3.zero;
-    Vector3 savedMoveVel = Vector3.zero;
-
-    private Mover mover;
-    private PlayerInputHandler inputs;
-    private Transform tr;
-
-    ControllerState currentState = ControllerState.Falling;
-    public enum ControllerState
-    {
-        Grounded,
-        Sliding,
-        Falling,
-        Rising,
-        Jumping,
-    }
-
-    [Header("Dash")]
-    [SerializeField] private float dashDistance = 5f;
-    [SerializeField] private float dashDuration = 0.3f;
-    [SerializeField] private float dashCost = 20f;
-    public bool canDash;
-    [SerializeField] GameObject dust;
+    [Header("Coyote Time")]
+    [SerializeField, Min(0f)] private float coyoteTime = 0.15f;
 
     [Header("Rotation")]
     [SerializeField] private float rotSpeed = 10f;
     [SerializeField] private Transform playerModel;
 
+    #endregion
+
+    #region Inspector - Dash
+
+    [Header("Dash")]
+    [SerializeField] private float dashDistance = 5f;
+    [SerializeField] private float dashDuration = 0.3f;
+    [SerializeField] private float dashCost = 20f;
+    [Tooltip("Seconds after the dash starts when invulnerability begins.")]
+    [SerializeField, Min(0f)] private float dashInvulnerableStart = 0f;
+    [Tooltip("How long (seconds) the player can't be damaged during the dash. 0 = no i-frames.")]
+    [SerializeField, Min(0f)] private float dashInvulnerableDuration = 0.25f;
+    [SerializeField] GameObject dust;
+
+    #endregion
+
+    #region Inspector - Melee Combat
+
     [Header("Combat")]
     [SerializeField] private MeleeAttackCombo normalCombo;
-    [SerializeField] private MeleeAttackCombo airCombo;
-    private StatsManager statsManager;
-    private Coroutine attackMovementRoutine;
-    private readonly HashSet<IDamageable> damagedThisSwing = new HashSet<IDamageable>();
+
+    [Header("Attack Lunge Collision")]
+    [Tooltip("Layers that stop the attack lunge (walls, props, enemies).")]
+    [SerializeField] private LayerMask attackMoveBlockMask = ~0;
+    [Tooltip("Also stop at enemy trigger hurtboxes (ex: Morgana's tail/arms), not only at their body collider.")]
+    [SerializeField] private bool stopAtEnemyHurtboxes = true;
+    [Tooltip("Stop the lunge instead of moving off a ledge.")]
+    [SerializeField] private bool stopLungeAtLedges = true;
+    [SerializeField] private float ledgeCheckDistance = 0.6f;
+    [SerializeField] private float attackMoveSkin = 0.03f;
+
+    #endregion
+
+    #region Inspector - Range & Aim
 
     [Header("Range")]
-    [SerializeField] private bool isRange;
+    //--> A character is ranged when it has ShootData assigned
     [SerializeField] private Transform firePoint;
     [SerializeField] private ShootData shootData;
     [SerializeField] private LayerMask whatIsHitable;
+
+    [Header("Aim")]
+    [Tooltip("Move speed multiplier while aiming (ranged characters).")]
+    [SerializeField, Range(0f, 1f)] private float aimMoveSpeedMultiplier = 0.6f;
+
+    #endregion
+
+    #region Inspector - Skills
 
     [Header("Skills")]
     [SerializeField] private int maxSkillSlot = 4;
     [SerializeField] private Skill[] skills = new Skill[4];
 
-    private List<Skill> unlockedSkills = new List<Skill>();
+    #endregion
+
+    #region Inspector - Audio
 
     [Header("Audios")]
     [SerializeField] public AudioSource audioLoopSource;
@@ -108,189 +114,134 @@ public class PlayerControl : Controller, IDamageable
     [SerializeField] public AudioClip shootSound;
     [SerializeField] private float sfxVolume = 0.8f;
 
-    private void InitializeSkills()
-    {
-        // Si tienes skills en el array, considéralas desbloqueadas
-        if (SaveLoadManager.canLoad)
-        {
-            LoadSkills();
-        }
-        else
-        {
-            SaveLoadManager.Instance.SaveGame("unlockedSkills", unlockedSkills);
-        }
-        foreach (var skill in skills)
-        {
-            if (skill != null && !unlockedSkills.Contains(skill))
-            {
-                unlockedSkills.Add(skill);
-                SaveLoadManager.Instance.SaveGame("unlockedSkills", unlockedSkills);
-            }
-        }
-    }
-    void LoadSkills()
-    {
-        SaveData loadedData = SaveLoadManager.Instance.LoadGame();
-        if (loadedData != null)
-        {
-            foreach(string id in loadedData.unlockedSkillsIDs)
-            {
-                Skill found = GameDatabase.Instance.GetSkillByID(id);
-                if (found != null) unlockedSkills.Add(found);
-            }
-            //unlockedSkills = loadedData.unlockedSkills ?? new List<Skill>();
-            skills = new Skill[loadedData.equipedSkillsIDs.Length];
-            if (loadedData.equipedSkillsIDs != null)
-            {
-                for (int i = 0; i < loadedData.equipedSkillsIDs.Length && i < skills.Length; i++)
-                {
-                    string id = loadedData.equipedSkillsIDs[i];
-                    if (!string.IsNullOrEmpty(id))
-                    {
-                        skills[i] = GameDatabase.Instance.GetSkillByID(id);
-                    }
-                }
-            }
-            
-            for(int i = 0; i < skills.Length; i++)
-            {
-                if (skills[i] != null) EquipSkill(i, skills[i]);
-            }
-        }
-    }
-    public void UnlockSkill(Skill skill)
-    {
-        if (skill == null || unlockedSkills.Contains(skill))
-            return;
+    #endregion
 
-        unlockedSkills.Add(skill);
-        SaveLoadManager.Instance.SaveGame("unlockedSkills", unlockedSkills);
-        Debug.Log($"✅ Desbloqueada: {skill.skillName}");
-
-        TryAutoEquipSkill(skill);
-    }
-
-    private bool TryAutoEquipSkill(Skill skill)
-    {
-        int slotCount = Mathf.Min(maxSkillSlot, skills.Length);
-
-        for (int i = 0; i < slotCount; i++)
-        {
-            // Antes se añadía la habilidad a unlockedSkills en cada vuelta del bucle (duplicados)
-            if (skills[i] == null)
-            {
-                EquipSkill(i, skill);
-
-                if (asd != null)
-                    asd.RefreshIcons();
-
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    public List<Skill> GetUnlockedSkills()
-    {
-        return unlockedSkills;
-    }
-
-    public void EquipSkill(int slot, Skill skill)
-    {
-        if (slot >= 0 && slot < skills.Length)
-        {
-            skills[slot] = skill;
-            SaveLoadManager.Instance.SaveGame("equipedSkills", skills);
-            Debug.Log($"⚡ Equipada en slot {slot}: {skill?.skillName}");
-        }
-    }
-
-    public void UnequipSkill(int slot)
-    {
-        if (slot >= 0 && slot < skills.Length)
-        {
-            skills[slot] = null;
-            SaveLoadManager.Instance.SaveGame("equipedSkills", skills);
-        }
-    }
-
-    public Skill GetEquippedSkill(int slot)
-    {
-        if (slot >= 0 && slot < skills.Length)
-            return skills[slot];
-        return null;
-    }
-
-    private float[] skillsCD;
+    #region Inspector - Debug
 
     [Header("Debug")]
     [SerializeField] private bool showDebug;
     [SerializeField] private GameObject hitboxPrefab;
 
-    public bool hasUsedAirAttack = false;
+    #endregion
+
+    #region Runtime State
+
+    public bool canDash;
     public bool IsInputLocked { get; private set; }
     public bool isPerformingAct = false;
     public bool blockVelocity = false;
+
+    //--> Set by the Skill state when the current skill allows moving while casting
+    public bool canMoveWhileActing = false;
     public bool isDead { get; set; }  // ✅ CAMBIO: private set → public set
     public CharacterInfo CurrentCharacterInfo { get; set; }
-    private PlayerStatsManager playerStatsManager;
+
+    ControllerState currentState = ControllerState.Falling;
+
+    public enum ControllerState
+    {
+        Grounded,
+        Sliding,
+        Falling,
+        Rising,
+        Jumping,
+    }
+
+    //Current momentum;
+    protected Vector3 momentum = Vector3.zero;
+
+    //-->Saved from last frame
+    Vector3 savedVel = Vector3.zero;
+    Vector3 savedMoveVel = Vector3.zero;
+
+    float currentJumpStartTime = 0f;
+    private float coyoteExpireTime = float.NegativeInfinity;
+    private float lastGroundedTime = float.NegativeInfinity;
+    private bool hasJumpedSinceGrounded;
+
+    //Jump key variables;
+    bool jumpInputIsLocked = false;
+    bool jumpKeyWasPressed = false;
+    bool jumpKeyWasLetGo = false;
+    bool jumpKeyIsPressed = false;
+
+    private Coroutine attackMovementRoutine;
+    private readonly HashSet<IDamageable> damagedThisSwing = new HashSet<IDamageable>();
+    private List<Skill> unlockedSkills = new List<Skill>();
+    private float[] skillsCD;
+
+    // Multiplicador de velocidad de movimiento (1 = normal). Expira solo: quien lo aplica debe refrescarlo.
+    private float slowMultiplier = 1f;
+    private float slowUntil = -1f;
+    private float invulnerableUntil = -1f;
     private bool isAudioMuted = false;
     private RigidbodyConstraints previousConstraints = RigidbodyConstraints.None;
 
+    #endregion
+
+    #region Components & References
+
+    private Mover mover;
+    private Transform tr;
     private Rigidbody rb;
     private Collider bodyCollider;
     private Animator anim;
     private Camera mainCam;
     private PlayerInputHandler input;
     public LockOnTarget lockOnTarget;
-    private P_Skill_UI asd;
+    private PlayerAim_Controller aimController;
+    private P_Skill_UI skillUI;
     private CharacterStats stats;
 
-    #region StateMachine References
+    #endregion
+
+    #region State Machines
 
     private PlayerStateMachine moveSM;
-
     public P_Iddle_State iddle_State;
     public P_Move_State move_State;
     public P_Jump_State jump_State;
     public P_Fall_State fall_State;
 
     private PlayerStateMachine actionSM;
-
     public P_Iddle_AState iddle_AState;
     public P_Attack_AState attack_AState;
-    public P_AirAttack_AState airAttackAState;
     public P_Shoot_AState shoot_AState;
     public P_Skill_AState skill_AState;
     public P_Dash_AState dash_AState;
 
     #endregion
 
-    #region Public References
+    #region Public Accessors
 
     public Rigidbody Rb => rb;
     public Animator Anim => anim;
-
     public CharacterStats _Stats => stats;
     public Camera MainCam => mainCam;
     public Transform Cam => camTransform;
     public Transform Model => playerModel;
     public PlayerInputHandler Input => input;
     public LockOnTarget LockOnTarget => lockOnTarget;
-    public StatsManager Stats => statsManager;
+    public PlayerAim_Controller AimController => aimController;
+
     public float DashCost => dashCost;
     public float DashDuration => dashDuration;
     public float DashDistance => dashDistance;
+    public float DashInvulnerableStart => dashInvulnerableStart;
+    public float DashInvulnerableDuration => dashInvulnerableDuration;
+
     public MeleeAttackCombo NormalCombo => normalCombo;
-    public MeleeAttackCombo AirCombo => airCombo;
-    public bool IsRange => isRange;
+    public bool IsRange => shootData != null;
+
+    //--> True while a ranged character holds the aim button
+    public bool IsAiming => IsRange && input != null && input.isAiming && !IsInputLocked && !isDead;
     public ShootData ShootData => shootData;
     public Transform FirePoint => firePoint;
     public int MaxSkillSlot => maxSkillSlot;
-    public PlayerStatsManager PlayerStatsManager => playerStatsManager;
 
     #endregion
+
+    #region Unity Lifecycle
 
     private void Awake()
     {
@@ -301,27 +252,23 @@ public class PlayerControl : Controller, IDamageable
         // Si no se asignó la cámara en el inspector, usar la principal
         if (camTransform == null && mainCam != null) camTransform = mainCam.transform;
 
+        //--> Ranged characters (with ShootData) get the aim mode automatically
+        aimController = GetComponent<PlayerAim_Controller>();
+        if (aimController == null && IsRange) aimController = gameObject.AddComponent<PlayerAim_Controller>();
+
         // Crear cooldowns aquí: IsSkillReady puede llamarse antes de Start
         skillsCD = new float[maxSkillSlot];
         bodyCollider = GetComponent<Collider>();
-
-        //  Obtener PlayerStatsManager
-        playerStatsManager = GetComponent<PlayerStatsManager>();
-        if (playerStatsManager != null)
-        {
-            playerStatsManager.EnsureInitialized();
-        }
-
     }
 
     private void Start()
     {
-        asd = FindAnyObjectByType<P_Skill_UI>();
-        if (asd != null) asd.RefreshIcons();
+        skillUI = FindAnyObjectByType<P_Skill_UI>();
+        if (skillUI != null) skillUI.RefreshIcons();
         InitializeSkills();
         if (SaveLoadManager.canLoad)
         {
-            if (asd != null) asd.RefreshIcons();
+            if (skillUI != null) skillUI.RefreshIcons();
         }
         // ✅ ASIGNAR UI INPUT MODULE
         var playerInput = GetComponent<PlayerInput>();
@@ -336,13 +283,6 @@ public class PlayerControl : Controller, IDamageable
             {
                 Debug.LogError("❌ InputSystemUIInputModule no encontrado");
             }
-        }
-
-        //  Inicializar cooldowns
-        skillsCD = new float[maxSkillSlot];
-        for (int i = 0; i < skillsCD.Length; i++)
-        {
-            skillsCD[i] = 0f;
         }
 
         moveSM.Initialize(iddle_State);
@@ -368,23 +308,6 @@ public class PlayerControl : Controller, IDamageable
         }
     }
 
-    private void HandleGameModeChanged(GameMode mode)
-    {
-        switch (mode)
-        {
-            case GameMode.Gameplay:
-                UnlockPlayerControl();
-                break;
-
-            case GameMode.UI:
-            case GameMode.Puzzle:
-            case GameMode.Dialogue:
-            case GameMode.Cutscene:
-                LockPlayerControl();
-                break;
-        }
-    }
-
     private void Update()
     {
         // Muerto: se corta el loop de pasos aquí, porque la máquina de estados ya no corre
@@ -403,65 +326,6 @@ public class PlayerControl : Controller, IDamageable
         moveSM.Update();
         HandleJumpKeyInput();
         actionSM.Update();
-    }
-
-    // ==================== PASOS ====================
-
-    // Único control del loop de pasos. Solo suena al caminar en el suelo:
-    // no en dash, ataque, aire, muerte, cinemática ni con el personaje bloqueado.
-    private void UpdateFootsteps()
-    {
-        bool canWalk =
-            !isDead &&
-            !IsInputLocked &&
-            !blockVelocity &&
-            !isPerformingAct &&
-            IsGrounded() &&
-            Input.moveInput.magnitude > 0.1f &&
-            Mathf.Abs(rb.linearVelocity.y) < 1f;
-
-        Vector3 flatVelocity = rb.linearVelocity;
-        flatVelocity.y = 0f;
-
-        if (canWalk && flatVelocity.magnitude > 0.1f)
-            PlayFootstepLoop();
-        else
-            StopFootsteps();
-    }
-
-    private void PlayFootstepLoop()
-    {
-        if (isAudioMuted || walk == null || audioLoopSource == null) return;
-        if (audioLoopSource.isPlaying && audioLoopSource.clip == walk) return;
-
-        audioLoopSource.clip = walk;
-        audioLoopSource.loop = true;
-        audioLoopSource.volume = 1f;
-        audioLoopSource.Play();
-    }
-
-    public void StopFootsteps()
-    {
-        if (audioLoopSource != null && audioLoopSource.isPlaying && audioLoopSource.clip == walk)
-        {
-            audioLoopSource.Stop();
-        }
-    }
-
-    void HandleJumpKeyInput()
-    {
-        bool _newJumpKeyPressedState = IsJumpKeyPressed();
-
-        if (jumpKeyIsPressed == false && _newJumpKeyPressedState == true)
-            jumpKeyWasPressed = true;
-
-        if (jumpKeyIsPressed == true && _newJumpKeyPressedState == false)
-        {
-            jumpKeyWasLetGo = true;
-            jumpInputIsLocked = false;
-        }
-
-        jumpKeyIsPressed = _newJumpKeyPressedState;
     }
 
     private void FixedUpdate()
@@ -485,121 +349,78 @@ public class PlayerControl : Controller, IDamageable
             return;
         }
 
-        if (!isPerformingAct) HandleMovement();
+        if (!isPerformingAct || canMoveWhileActing) HandleMovement();
 
         if (blockVelocity) rb.linearVelocity = Vector3.zero;
     }
 
+    #endregion
 
-    ControllerState DecideControllerState()
+    #region Initialization
+
+    private void RegisterComponents()
     {
-        bool _isRising = IsRisingOrFalling() && (VectorMath.GetDotProduct(GetMomentum(), tr.up) > 0f);
+        rb = GetComponent<Rigidbody>();
+        anim = GetComponentInChildren<Animator>();
+        stats = GetComponent<CharacterStats>();
+        input = GetComponent<PlayerInputHandler>();
+        lockOnTarget = GetComponent<LockOnTarget>();
 
-        bool _isSliding = mover.IsGrounded() && IsGroundTooSteep();
+        mover = GetComponent<Mover>();
+        tr = transform;
 
-        if (currentState == ControllerState.Grounded)
+    }
+
+    private void RegisterStates()
+    {
+        moveSM = new PlayerStateMachine();
+        actionSM = new PlayerStateMachine();
+
+        iddle_State = new P_Iddle_State(this);
+        move_State = new P_Move_State(this);
+        jump_State = new P_Jump_State(this);
+        fall_State = new P_Fall_State(this);
+
+        iddle_AState = new P_Iddle_AState(this);
+        attack_AState = new P_Attack_AState(this);
+        shoot_AState = new P_Shoot_AState(this);
+        skill_AState = new P_Skill_AState(this);
+        dash_AState = new P_Dash_AState(this);
+    }
+
+    #endregion
+
+    #region State Machine Control
+
+    public void ChangeState(PlayerState nextState)
+    {
+        moveSM.ChangeState(nextState);
+    }
+
+    public void ChangeActionState(PlayerState nextState)
+    {
+        actionSM.ChangeState(nextState);
+    }
+
+    #endregion
+
+    #region Game Mode & Input Lock
+
+    private void HandleGameModeChanged(GameMode mode)
+    {
+        switch (mode)
         {
-            if (_isRising)
-            {
-                coyoteExpireTime = float.NegativeInfinity;
-                OnGroundContactLost();
-                return ControllerState.Rising;
-            }
-            if (!mover.IsGrounded())
-            {
-                coyoteExpireTime = float.NegativeInfinity;
-                OnGroundContactLost();
-                return ControllerState.Falling;
-            }
-            if (_isSliding)
-            {
-                coyoteExpireTime = float.NegativeInfinity;
-                OnGroundContactLost();
-                return ControllerState.Sliding;
-            }
+            case GameMode.Gameplay:
+                UnlockPlayerControl();
+                break;
 
-            coyoteExpireTime = float.NegativeInfinity;
-            return ControllerState.Grounded;
+            case GameMode.UI:
+            case GameMode.Puzzle:
+            case GameMode.Dialogue:
+            case GameMode.Cutscene:
+                LockPlayerControl();
+                break;
         }
-
-        if (currentState == ControllerState.Falling)
-        {
-            if (_isRising)
-            {
-                return ControllerState.Rising;
-            }
-            if (mover.IsGrounded() && !_isSliding)
-            {
-                OnGroundContactRegained();
-                GameObject vfx = Instantiate(dust,new Vector3(Model.position.x, Model.position.y - 1f, Model.position.z) , Model.rotation);
-                Destroy(vfx, 3);
-                hasUsedAirAttack = false;
-                PlayAudio(land, sfxVolume);
-                return ControllerState.Grounded;
-            }
-            if (_isSliding)
-            {
-                return ControllerState.Sliding;
-            }
-            return ControllerState.Falling;
-        }
-
-        if (currentState == ControllerState.Sliding)
-        {
-            if (_isRising)
-            {
-                OnGroundContactLost();
-                return ControllerState.Rising;
-            }
-            if (!mover.IsGrounded())
-            {
-                OnGroundContactLost();
-                return ControllerState.Falling;
-            }
-            if (mover.IsGrounded() && !_isSliding)
-            {
-                OnGroundContactRegained();
-                hasUsedAirAttack = false;
-                PlayAudio(land, sfxVolume);
-                return ControllerState.Grounded;
-            }
-            return ControllerState.Sliding;
-        }
-
-        if (currentState == ControllerState.Rising)
-        {
-            if (!_isRising)
-            {
-                if (mover.IsGrounded() && !_isSliding)
-                {
-                    OnGroundContactRegained();
-                    hasUsedAirAttack = false;
-                    PlayAudio(land, sfxVolume);
-                    return ControllerState.Grounded;
-                }
-                if (_isSliding)
-                {
-                    return ControllerState.Sliding;
-                }
-                if (!mover.IsGrounded())
-                {
-                    return ControllerState.Falling;
-                }
-            }
-        }
-
-        if (currentState == ControllerState.Jumping)
-        {
-            //Check for jump timeout;
-            if ((Time.time - currentJumpStartTime) > jumpDuration) return ControllerState.Rising;
-
-            //Check if jump key was let go;
-            if (jumpKeyWasLetGo) return ControllerState.Rising;
-
-            return ControllerState.Jumping;
-        }
-
-        return ControllerState.Falling;
     }
 
     public void LockPlayerControl()
@@ -655,71 +476,9 @@ public class PlayerControl : Controller, IDamageable
         }
     }
 
-    /// <summary>
-    /// Silencia o reactiva todos los sonidos del jugador (movimiento, ataque, habilidades, etc.)
-    /// Útil para cinemáticas y eventos de cámara
-    /// </summary>
-    public void MutePlayerAudio(bool mute)
-    {
-        isAudioMuted = mute;
+    #endregion
 
-        if (mute)
-        {
-            // Detener audio de loop (caminar)
-            if (audioLoopSource != null && audioLoopSource.isPlaying)
-            {
-                audioLoopSource.Stop();
-            }
-
-
-        }
-    }
-    public void ChangeState(PlayerState nextState)
-    {
-        moveSM.ChangeState(nextState);
-    }
-
-    public void ChangeActionState(PlayerState nextState)
-    {
-        actionSM.ChangeState(nextState);
-    }
-
-    private void RegisterStates()
-    {
-        moveSM = new PlayerStateMachine();
-        actionSM = new PlayerStateMachine();
-
-        iddle_State = new P_Iddle_State(this);
-        move_State = new P_Move_State(this);
-        jump_State = new P_Jump_State(this);
-        fall_State = new P_Fall_State(this);
-
-        iddle_AState = new P_Iddle_AState(this);
-        attack_AState = new P_Attack_AState(this);
-        airAttackAState = new P_AirAttack_AState(this);
-        shoot_AState = new P_Shoot_AState(this);
-        skill_AState = new P_Skill_AState(this);
-        dash_AState = new P_Dash_AState(this);
-    }
-
-    private void RegisterComponents()
-    {
-        rb = GetComponent<Rigidbody>();
-        anim = GetComponentInChildren<Animator>();
-        stats = GetComponent<CharacterStats>();
-        input = GetComponent<PlayerInputHandler>();
-        lockOnTarget = GetComponent<LockOnTarget>();
-        statsManager = GetComponent<StatsManager>();
-
-        mover = GetComponent<Mover>();
-        tr = transform;
-        inputs = GetComponent<PlayerInputHandler>();
-
-    }
-
-    //===================================================================================
-    //=====================            MOVEMENT              ============================
-    //===================================================================================
+    #region Movement
 
     private void HandleMovement()
     {
@@ -759,14 +518,122 @@ public class PlayerControl : Controller, IDamageable
         jumpKeyWasPressed = false;
     }
 
+    ControllerState DecideControllerState()
+    {
+        bool _isRising = IsRisingOrFalling() && (VectorMath.GetDotProduct(GetMomentum(), tr.up) > 0f);
+
+        bool _isSliding = mover.IsGrounded() && IsGroundTooSteep();
+
+        if (currentState == ControllerState.Grounded)
+        {
+            if (_isRising)
+            {
+                coyoteExpireTime = float.NegativeInfinity;
+                OnGroundContactLost();
+                return ControllerState.Rising;
+            }
+            if (!mover.IsGrounded())
+            {
+                coyoteExpireTime = float.NegativeInfinity;
+                OnGroundContactLost();
+                return ControllerState.Falling;
+            }
+            if (_isSliding)
+            {
+                coyoteExpireTime = float.NegativeInfinity;
+                OnGroundContactLost();
+                return ControllerState.Sliding;
+            }
+
+            coyoteExpireTime = float.NegativeInfinity;
+            return ControllerState.Grounded;
+        }
+
+        if (currentState == ControllerState.Falling)
+        {
+            if (_isRising)
+            {
+                return ControllerState.Rising;
+            }
+            if (mover.IsGrounded() && !_isSliding)
+            {
+                OnGroundContactRegained();
+                GameObject vfx = Instantiate(dust, new Vector3(Model.position.x, Model.position.y - 1f, Model.position.z), Model.rotation);
+                Destroy(vfx, 3);
+                PlayAudio(land, sfxVolume);
+                return ControllerState.Grounded;
+            }
+            if (_isSliding)
+            {
+                return ControllerState.Sliding;
+            }
+            return ControllerState.Falling;
+        }
+
+        if (currentState == ControllerState.Sliding)
+        {
+            if (_isRising)
+            {
+                OnGroundContactLost();
+                return ControllerState.Rising;
+            }
+            if (!mover.IsGrounded())
+            {
+                OnGroundContactLost();
+                return ControllerState.Falling;
+            }
+            if (mover.IsGrounded() && !_isSliding)
+            {
+                OnGroundContactRegained();
+                PlayAudio(land, sfxVolume);
+                return ControllerState.Grounded;
+            }
+            return ControllerState.Sliding;
+        }
+
+        if (currentState == ControllerState.Rising)
+        {
+            if (!_isRising)
+            {
+                if (mover.IsGrounded() && !_isSliding)
+                {
+                    OnGroundContactRegained();
+                    PlayAudio(land, sfxVolume);
+                    return ControllerState.Grounded;
+                }
+                if (_isSliding)
+                {
+                    return ControllerState.Sliding;
+                }
+                if (!mover.IsGrounded())
+                {
+                    return ControllerState.Falling;
+                }
+            }
+        }
+
+        if (currentState == ControllerState.Jumping)
+        {
+            //Check for jump timeout;
+            if ((Time.time - currentJumpStartTime) > jumpDuration) return ControllerState.Rising;
+
+            //Check if jump key was let go;
+            if (jumpKeyWasLetGo) return ControllerState.Rising;
+
+            return ControllerState.Jumping;
+        }
+
+        return ControllerState.Falling;
+    }
+
     private Vector3 CalculateMoveDir()
     {
         Vector3 _velocity = Vector3.zero;
 
         if (camTransform != null)
         {
-            _velocity += Vector3.ProjectOnPlane(camTransform.right, tr.up).normalized * inputs.GetHorizontalMovementInput();
-            _velocity += Vector3.ProjectOnPlane(camTransform.forward, tr.up).normalized * inputs.GetVerticalMovementInput();
+            _velocity += Vector3.ProjectOnPlane(camTransform.right, tr.up).normalized * input.GetHorizontalMovementInput();
+            _velocity += Vector3.ProjectOnPlane(camTransform.forward, tr.up).normalized * input.GetVerticalMovementInput();
         }
         else
         {
@@ -784,38 +651,20 @@ public class PlayerControl : Controller, IDamageable
 
         _velocity *= moveSpeed * CurrentSpeedMultiplier;
 
+        if (IsAiming) _velocity *= aimMoveSpeedMultiplier;
+
         return _velocity;
     }
 
-    private void HandleJump()
+    private float CurrentSpeedMultiplier => Time.time < slowUntil ? slowMultiplier : 1f;
+
+    // Si ya hay una ralentización activa, se queda la más fuerte. La duración siempre se extiende.
+    public void ApplySlow(float multiplier, float duration)
     {
-        bool isGrounded = currentState == ControllerState.Grounded;
+        float m = Mathf.Clamp01(multiplier);
 
-        // Allow jumping after walking off an edge.
-        bool canCoyoteJump = currentState == ControllerState.Falling &&
-            !hasJumpedSinceGrounded &&
-            Time.time - lastGroundedTime <= coyoteTime;
-
-        if (!isGrounded && !canCoyoteJump) return;
-
-        // Keep the existing jump input and input lock.
-        if ((jumpKeyIsPressed || jumpKeyWasPressed) && !jumpInputIsLocked)
-        {
-            if (isGrounded)
-            {
-                OnGroundContactLost();
-            }
-
-            // Prevent another jump until landing.
-            hasJumpedSinceGrounded = true;
-            lastGroundedTime = float.NegativeInfinity;
-            jumpInputIsLocked = true;
-
-            OnJumpStart();
-            PlayAudio(jump, sfxVolume);
-
-            currentState = ControllerState.Jumping;
-        }
+        slowMultiplier = Time.time < slowUntil ? Mathf.Min(slowMultiplier, m) : m;
+        slowUntil = Mathf.Max(slowUntil, Time.time + Mathf.Max(0f, duration));
     }
 
     private void HandleMomentum()
@@ -916,14 +765,155 @@ public class PlayerControl : Controller, IDamageable
 
     }
 
+    #endregion
 
-    //===================================================================================
-    //=====================        MELEE COMBAT RELATED      ============================
-    //===================================================================================
+    #region Jump
 
-    public void DoHit(int comboIndex, bool isGroundAttack)
+    void HandleJumpKeyInput()
     {
-        AttackStep attack = isGroundAttack ? normalCombo.attackSteps[comboIndex] : airCombo.attackSteps[comboIndex];
+        bool _newJumpKeyPressedState = IsJumpKeyPressed();
+
+        if (jumpKeyIsPressed == false && _newJumpKeyPressedState == true)
+            jumpKeyWasPressed = true;
+
+        if (jumpKeyIsPressed == true && _newJumpKeyPressedState == false)
+        {
+            jumpKeyWasLetGo = true;
+            jumpInputIsLocked = false;
+        }
+
+        jumpKeyIsPressed = _newJumpKeyPressedState;
+    }
+
+    private void HandleJump()
+    {
+        bool isGrounded = currentState == ControllerState.Grounded;
+
+        // Allow jumping after walking off an edge.
+        bool canCoyoteJump = currentState == ControllerState.Falling &&
+            !hasJumpedSinceGrounded &&
+            Time.time - lastGroundedTime <= coyoteTime;
+
+        if (!isGrounded && !canCoyoteJump) return;
+
+        //--> No jumping in the middle of an action (e.g. a skill that allows moving while casting)
+        if (isPerformingAct) return;
+
+        // Keep the existing jump input and input lock.
+        if ((jumpKeyIsPressed || jumpKeyWasPressed) && !jumpInputIsLocked)
+        {
+            if (isGrounded)
+            {
+                OnGroundContactLost();
+            }
+
+            // Prevent another jump until landing.
+            hasJumpedSinceGrounded = true;
+            lastGroundedTime = float.NegativeInfinity;
+            jumpInputIsLocked = true;
+
+            OnJumpStart();
+            PlayAudio(jump, sfxVolume);
+
+            currentState = ControllerState.Jumping;
+        }
+    }
+
+    private void OnJumpStart()
+    {
+        if (useLocalMomentum) momentum = tr.localToWorldMatrix * momentum;
+
+        momentum = VectorMath.RemoveDotVector(momentum, tr.up);
+
+        momentum += tr.up * jumpSpeed;
+
+        if (OnJump != null) OnJump(momentum);
+
+        if (useLocalMomentum) momentum = tr.worldToLocalMatrix * momentum;
+    }
+
+    public bool IsJumpKeyPressed()
+    {
+        if (input == null) return false;
+
+        return input.IsJumpKeyPressed();
+    }
+
+    #endregion
+
+    #region Ground Contact
+
+    private void OnGroundContactLost()
+    {
+        //If local momentum is used, transform momentum into world coordinates first;
+        if (useLocalMomentum) momentum = tr.localToWorldMatrix * momentum;
+        Vector3 _velocity = GetMovementVelocity();
+
+        //Check if the controller has both momentum and a current movement velocity;
+        if (_velocity.sqrMagnitude >= 0f && momentum.sqrMagnitude > 0f)
+        {
+            //Project momentum onto movement direction;
+            Vector3 _projectedMomentum = Vector3.Project(momentum, _velocity.normalized);
+
+            //Calculate dot product to determine whether momentum and movement are aligned;
+            float _dot = VectorMath.GetDotProduct(_projectedMomentum.normalized, _velocity.normalized);
+
+            //If current momentum is already pointing in the same direction as movement velocity,
+            //Don't add further momentum (or limit movement velocity) to prevent unwanted speed accumulation;
+            if (_projectedMomentum.sqrMagnitude >= _velocity.sqrMagnitude && _dot > 0f)
+            {
+                _velocity = Vector3.zero;
+            }
+            else if (_dot > 0f)
+            {
+                _velocity -= _projectedMomentum;
+            }
+        }
+
+        //Add movement velocity to momentum;
+        momentum += _velocity;
+
+        if (useLocalMomentum) momentum = tr.worldToLocalMatrix * momentum;
+
+    }
+
+    private void OnGroundContactRegained()
+    {
+        //Call 'OnLand' event;
+        if (OnLand != null)
+        {
+            Vector3 _collisionVelocity = momentum;
+
+            //If local momentum is used, transform momentum into world coordinates first;
+            if (useLocalMomentum) _collisionVelocity = tr.localToWorldMatrix * _collisionVelocity;
+
+            OnLand(_collisionVelocity);
+        }
+    }
+
+    private bool IsRisingOrFalling()
+    {
+        Vector3 _verticalMomentum = VectorMath.ExtractDotVector(GetMomentum(), tr.up);
+
+        float _limit = 0.001f;
+
+        return (_verticalMomentum.magnitude > _limit);
+    }
+
+    private bool IsGroundTooSteep()
+    {
+        if (!mover.IsGrounded()) return true;
+
+        return (Vector3.Angle(mover.GetGroundNormal(), tr.up) > slopeLimit);
+    }
+
+    #endregion
+
+    #region Melee Combat
+
+    public void DoHit(int comboIndex)
+    {
+        AttackStep attack = normalCombo.attackSteps[comboIndex];
 
         // 🔊 Sonido de ataque melee
         PlayAudio(meleeAttack, sfxVolume);
@@ -958,7 +948,7 @@ public class PlayerControl : Controller, IDamageable
 
                     DamageInfo info = new DamageInfo
                     {
-                        damage = (CharacterStatsManager.Instance.GetCurrentStat(StatsType.Physical_Damage) * attack.hitData.physicalScale) + (CharacterStatsManager.Instance.GetCurrentStat(StatsType.Magical_Damage) * attack.hitData.magicalScale),
+                        damage = CalculateDamage(attack.hitData.physicalScale, attack.hitData.magicalScale),
                         hitDirection = hitDir,
                         throwType = attack.hitData.throwType,
                         stunDuration = attack.hitData.stunDuration,
@@ -977,6 +967,34 @@ public class PlayerControl : Controller, IDamageable
             }
         }
     }
+
+    //--> Single place to calculate player damage from the CharacterStats system
+    public float CalculateDamage(float physicalScale, float magicalScale)
+    {
+        if (CharacterStatsManager.Instance == null) return 0f;
+
+        return (CharacterStatsManager.Instance.GetCurrentStat(StatsType.Physical_Damage) * physicalScale) +
+               (CharacterStatsManager.Instance.GetCurrentStat(StatsType.Magical_Damage) * magicalScale);
+    }
+
+    private IEnumerator SpawnVfxAttack(AttackStep attack)
+    {
+        if (attack.vfxSpawnTime > 0f) yield return new WaitForSeconds(attack.vfxSpawnTime);
+
+        Transform root = playerModel != null ? playerModel : transform;
+
+        Vector3 spawnPos = root.TransformPoint(attack.vfxOffset);
+        Quaternion spawnRot = root.rotation * Quaternion.Euler(attack.vfxRotOffset);
+
+        GameObject vfx = Instantiate(attack.attackVfx, spawnPos, spawnRot);
+        vfx.transform.localScale = attack.vfxScale;
+
+        if (attack.vfxDuration > 0f) Destroy(vfx, attack.vfxDuration);
+    }
+
+    #endregion
+
+    #region Attack Lunge
 
     public void StartAttackMove(AttackStep attack, Vector3? lockTargetPos = null)
     {
@@ -998,125 +1016,239 @@ public class PlayerControl : Controller, IDamageable
         }
     }
 
-    private Vector3 GetSafeAttackMove(Vector3 delta)
-    {
-        float distance = delta.magnitude;
-
-        if (distance <= 0.0001f) return Vector3.zero;
-
-        Vector3 dir = delta / distance;
-
-        Collider coll = bodyCollider;
-
-        if (coll == null) return delta;
-
-        Vector3 center = rb.position + coll.bounds.center - transform.position;
-
-        float radius = Mathf.Min(coll.bounds.extents.x, coll.bounds.extents.z) * 0.9f;
-        float castDistance = distance;
-
-        if (Physics.SphereCast(center, radius, dir, out RaycastHit hit, castDistance, ~0, QueryTriggerInteraction.Ignore))
-        {
-            float safeDistance = Mathf.Max(hit.distance - 0.02f, 0f);
-            return dir * safeDistance;
-        }
-
-        return delta;
-    }
-
-    private float GetLockOnStopDistance(Transform target)
-    {
-        if (target == null) return 0f;
-
-        Collider targetCol = target.GetComponentInChildren<Collider>();
-        if (targetCol == null) return 0f;
-
-        float radius = Mathf.Max(targetCol.bounds.extents.x, targetCol.bounds.extents.z);
-
-        return radius + 0.25f;
-    }
-
+    //--> Attack lunge. The direction follows the model's CURRENT forward every physics step,
+    //    so turning during the wind-up (input / lock-on) also steers the lunge.
     private IEnumerator AttackMoveRoutine(AttackStep attack, Vector3? lockTargetPos)
     {
         if (attack.moveStartTime > 0f) yield return new WaitForSeconds(attack.moveStartTime);
 
         if (rb == null || playerModel == null) yield break;
 
-        Vector3 dir = playerModel.forward;
-        dir.y = 0f;
-
-        if (dir.sqrMagnitude < 0.001f) dir = transform.forward;
-
-        dir.Normalize();
-
-        Vector3 startPos = rb.position;
-
-        float finalMoveDistance = attack.moveDis;
-
-        if (lockTargetPos.HasValue && lockOnTarget != null && lockOnTarget.isTargeting)
-        {
-            Vector3 targetPos = lockTargetPos.Value;
-            Vector3 toTarget = targetPos - startPos;
-            toTarget.y = 0f;
-
-            float distToTarget = toTarget.magnitude;
-            float stopDistance = GetLockOnStopDistance(lockOnTarget.CurrentTarget);
-
-            float allowed = distToTarget - stopDistance;
-
-            if (allowed < 0f) allowed = 0f;
-
-            finalMoveDistance = Mathf.Min(finalMoveDistance, allowed);
-        }
-
-        if (finalMoveDistance <= 0f) yield break;
-
-        Vector3 desiredEnd = startPos + dir * finalMoveDistance;
-
         float elapsed = 0f;
+        float travelled = 0f;
 
         while (elapsed < attack.moveDuration)
         {
             if (!isPerformingAct) break;
 
-            elapsed += Time.deltaTime;
+            yield return new WaitForFixedUpdate();
+
+            elapsed += Time.fixedDeltaTime;
 
             float t = Mathf.Clamp01(elapsed / attack.moveDuration);
-            float easeT = attack.moveCurve != null ? attack.moveCurve.Evaluate(t) : t;
+            float easeT = attack.moveCurve != null && attack.moveCurve.length > 0 ? attack.moveCurve.Evaluate(t) : t;
 
-            Vector3 desiredPos = Vector3.Lerp(startPos, desiredEnd, easeT);
-            Vector3 delta = desiredPos - rb.position;
+            float targetTravel = attack.moveDis * easeT;
+            float step = targetTravel - travelled;
+            travelled = targetTravel;
 
-            if (delta.sqrMagnitude > 0.000001f)
+            if (step <= 0f) continue;
+
+            Vector3 dir = playerModel.forward;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.001f) dir = transform.forward;
+            dir.Normalize();
+
+            //--> With lock-on, never go past the stop distance of the target
+            if (lockOnTarget != null && lockOnTarget.isTargeting && lockOnTarget.CurrentTarget != null)
             {
-                Vector3 safeMove = GetSafeAttackMove(delta);
-                rb.MovePosition(rb.position + safeMove);
+                //--> lockOnStopDistance = gap between the player and the enemy SURFACE,
+                //    so it behaves the same for a goblin or for Morgana
+                float allowed = GetSurfaceDistanceToTarget(lockOnTarget.CurrentTarget) - attack.lockOnStopDistance;
+                if (allowed <= 0f) break;
+
+                step = Mathf.Min(step, allowed);
             }
 
-            yield return new WaitForFixedUpdate();
+            Vector3 safeMove = GetSafeAttackMove(dir * step);
+            if (safeMove.sqrMagnitude < 0.000001f) break; // blocked by a wall / enemy
+
+            rb.MovePosition(rb.position + safeMove);
         }
 
         attackMovementRoutine = null;
     }
 
-    private IEnumerator SpawnVfxAttack(AttackStep attack)
+    //  Attack lunge collision
+    //  - Casts the player's WHOLE capsule (not a sphere at the center), so low walls,
+    //    railings and enemies of any height are detected.
+    //  - Enemy size doesn't need a fixed number: the cast stops on the enemy's real colliders.
+    //    With stopAtEnemyHurtboxes it also stops on trigger hurtboxes tagged "Enemy"
+    //    (big bosses like Morgana, whose body capsule is smaller than the model).
+    //  - Walkable slopes: the move slides along the slope instead of stopping.
+    //  - Ledges: optional, the lunge stops instead of walking off.
+    private Vector3 GetSafeAttackMove(Vector3 delta)
     {
-        if (attack.vfxSpawnTime > 0f) yield return new WaitForSeconds(attack.vfxSpawnTime);
+        float distance = delta.magnitude;
+        if (distance <= 0.0001f) return Vector3.zero;
 
-        Transform root = playerModel != null ? playerModel : transform;
+        Vector3 dir = delta / distance;
 
-        Vector3 spawnPos = root.TransformPoint(attack.vfxOffset);
-        Quaternion spawnRot = root.rotation * Quaternion.Euler(attack.vfxRotOffset);
+        if (!CastAttackMove(dir, distance, out RaycastHit hit, out bool overlapping))
+        {
+            return LedgeSafe(delta);
+        }
 
-        GameObject vfx = Instantiate(attack.attackVfx, spawnPos, spawnRot);
-        vfx.transform.localScale = attack.vfxScale;
+        //--> Already touching an enemy in front: don't move into it
+        if (overlapping) return Vector3.zero;
 
-        if (attack.vfxDuration > 0f) Destroy(vfx, attack.vfxDuration);
+        float safe = Mathf.Max(hit.distance - attackMoveSkin, 0f);
+
+        //--> Walkable ramp (not an enemy): slide along it with the remaining distance
+        bool isWalkable = Vector3.Angle(hit.normal, tr.up) < slopeLimit && !IsEnemyCollider(hit.collider);
+        if (isWalkable)
+        {
+            Vector3 moved = dir * safe;
+            Vector3 slide = Vector3.ProjectOnPlane(dir * (distance - safe), hit.normal);
+
+            if (slide.sqrMagnitude > 0.000001f &&
+                !CastAttackMove(slide.normalized, slide.magnitude, out _, out _, moved))
+            {
+                moved += slide;
+            }
+            return LedgeSafe(moved);
+        }
+
+        return LedgeSafe(dir * safe);
     }
 
-    //===================================================================================
-    //=====================        RANGE COMBAT RELATED      ============================
-    //===================================================================================
+    //--> Casts the player capsule. Returns true if something blocks the move.
+    private bool CastAttackMove(Vector3 dir, float distance, out RaycastHit closest, out bool overlapping, Vector3 offset = default)
+    {
+        closest = default;
+        overlapping = false;
+
+        GetPlayerCapsule(out Vector3 p1, out Vector3 p2, out float radius);
+        p1 += offset;
+        p2 += offset;
+
+        var triggers = stopAtEnemyHurtboxes ? QueryTriggerInteraction.Collide : QueryTriggerInteraction.Ignore;
+        RaycastHit[] hits = Physics.CapsuleCastAll(p1, p2, radius, dir, distance + attackMoveSkin, attackMoveBlockMask, triggers);
+
+        bool found = false;
+        float best = float.MaxValue;
+
+        foreach (var h in hits)
+        {
+            if (h.collider == null) continue;
+
+            //--> Ignore the player itself (body, weapons, vfx...)
+            if (h.collider.transform.IsChildOf(transform)) continue;
+
+            bool isEnemy = IsEnemyCollider(h.collider);
+
+            //--> Triggers only block when they are enemy hurtboxes
+            if (h.collider.isTrigger && !isEnemy) continue;
+
+            //--> Started inside this collider (Unity reports distance 0 / point zero).
+            //    Block only if it is an enemy in front of us; otherwise ignore it.
+            if (h.distance <= 0f && h.point == Vector3.zero)
+            {
+                if (!isEnemy) continue;
+
+                Vector3 toOther = Vector3.ProjectOnPlane(h.collider.bounds.center - (p1 + p2) * 0.5f, tr.up);
+                if (Vector3.Dot(toOther, dir) > 0f)
+                {
+                    overlapping = true;
+                    closest = h;
+                    return true;
+                }
+                continue;
+            }
+
+            if (h.distance < best)
+            {
+                best = h.distance;
+                closest = h;
+                found = true;
+            }
+        }
+
+        return found;
+    }
+
+    private void GetPlayerCapsule(out Vector3 p1, out Vector3 p2, out float radius)
+    {
+        Vector3 up = tr.up;
+
+        if (bodyCollider is CapsuleCollider cap)
+        {
+            Vector3 lossy = cap.transform.lossyScale;
+            radius = cap.radius * Mathf.Max(Mathf.Abs(lossy.x), Mathf.Abs(lossy.z));
+            float half = Mathf.Max(cap.height * 0.5f * Mathf.Abs(lossy.y) - radius, 0f);
+            Vector3 center = cap.transform.TransformPoint(cap.center);
+
+            //--> Slightly thinner than the real capsule so it doesn't snag on the floor
+            radius *= 0.95f;
+            p1 = center + up * half;
+            p2 = center - up * half;
+            return;
+        }
+
+        //--> Fallback for other collider types
+        Bounds b = bodyCollider != null ? bodyCollider.bounds : new Bounds(rb.position + up, Vector3.one);
+        radius = Mathf.Min(b.extents.x, b.extents.z) * 0.9f;
+        float h2 = Mathf.Max(b.extents.y - radius, 0f);
+        p1 = b.center + up * h2;
+        p2 = b.center - up * h2;
+    }
+
+    //--> Don't lunge off a ledge: check there is ground under the destination
+    private Vector3 LedgeSafe(Vector3 move)
+    {
+        if (!stopLungeAtLedges || move.sqrMagnitude < 0.000001f) return move;
+
+        //--> The player root is at the feet (CMF); the collider floats a bit above the ground
+        const float rayLift = 0.5f;
+        Vector3 origin = rb.position + move + tr.up * rayLift;
+        float rayLength = rayLift + ledgeCheckDistance;
+
+        foreach (var g in Physics.RaycastAll(origin, -tr.up, rayLength, attackMoveBlockMask, QueryTriggerInteraction.Ignore))
+        {
+            if (!g.collider.transform.IsChildOf(transform)) return move;
+        }
+
+        return Vector3.zero;
+    }
+
+    private static bool IsEnemyCollider(Collider col)
+    {
+        if (col == null) return false;
+        if (col.CompareTag("Enemy")) return true;
+        return col.attachedRigidbody != null && col.attachedRigidbody.CompareTag("Enemy");
+    }
+
+    //--> Distance from the player capsule surface to the closest point of the target
+    //    (all its colliders, hurtboxes included). Works for any enemy size or shape.
+    private float GetSurfaceDistanceToTarget(Transform target)
+    {
+        GetPlayerCapsule(out Vector3 p1, out Vector3 p2, out float radius);
+        Vector3 center = (p1 + p2) * 0.5f;
+
+        float best = float.MaxValue;
+        foreach (var col in target.GetComponentsInChildren<Collider>())
+        {
+            if (!col.enabled) continue;
+            if (col.isTrigger && !(stopAtEnemyHurtboxes && IsEnemyCollider(col))) continue;
+            if (col is MeshCollider mc && !mc.convex) continue; // ClosestPoint needs convex
+
+            Vector3 closestPoint = col.ClosestPoint(center);
+            float flat = Vector3.ProjectOnPlane(closestPoint - center, tr.up).magnitude;
+            best = Mathf.Min(best, flat);
+        }
+
+        //--> No usable collider: fall back to the pivot
+        if (best == float.MaxValue)
+        {
+            best = Vector3.ProjectOnPlane(target.position - center, tr.up).magnitude;
+        }
+
+        return Mathf.Max(best - radius, 0f);
+    }
+
+    #endregion
+
+    #region Range Combat
 
     public void Shoot(Vector3 targetPoint)
     {
@@ -1142,9 +1274,9 @@ public class PlayerControl : Controller, IDamageable
         }
     }
 
-    //===================================================================================
-    //=====================          SKILL RELATED           ============================
-    //===================================================================================
+    #endregion
+
+    #region Skills - Casting & Cooldowns
 
     public void UseSkill(int skillIndex, Vector3 targetPoint)
     {
@@ -1153,18 +1285,8 @@ public class PlayerControl : Controller, IDamageable
         Skill skill = skills[skillIndex];
         if (skill == null) return;
 
-        if (!IsSkillReady(skillIndex)) return;
-
-        // ✅ USAR PlayerStatsManager
-        //if (!playerStatsManager.CanConsume(skill.resourceType, skill.cost))
-        //{
-        //    Debug.Log($"No hay suficiente {skill.resourceType}");
-        //    return;
-        //}
-
-        //playerStatsManager.Consume(skill.resourceType, skill.cost);
-
-        TriggerCooldown(skillIndex);
+        //--> Cost and cooldown are handled by P_Skill_AState when the cast starts.
+        //    (The cooldown is already running at this point, so no IsSkillReady check here.)
 
         Vector3 lockTargetPos = Vector3.zero;
         if (lockOnTarget != null && lockOnTarget.isTargeting && lockOnTarget.CurrentTarget != null)
@@ -1210,10 +1332,6 @@ public class PlayerControl : Controller, IDamageable
         skillsCD[index] = skills[index].cooldown;
     }
 
-    //===================================================================================
-    //=====================         SKILL UI RELATED         ============================
-    //===================================================================================
-
     public float GetSkillCooldownRemaining(int index)
     {
         if (index < 0 || index >= skillsCD.Length) return 0f;
@@ -1230,9 +1348,129 @@ public class PlayerControl : Controller, IDamageable
         return skill.cooldown;
     }
 
-    //===================================================================================
-    //=====================         CAMARA RELATED           ============================
-    //===================================================================================
+    #endregion
+
+    #region Skills - Unlock & Equip
+
+    private void InitializeSkills()
+    {
+        // Si tienes skills en el array, considéralas desbloqueadas
+        if (SaveLoadManager.canLoad)
+        {
+            LoadSkills();
+        }
+        else
+        {
+            SaveLoadManager.Instance.SaveGame("unlockedSkills", unlockedSkills);
+        }
+        foreach (var skill in skills)
+        {
+            if (skill != null && !unlockedSkills.Contains(skill))
+            {
+                unlockedSkills.Add(skill);
+                SaveLoadManager.Instance.SaveGame("unlockedSkills", unlockedSkills);
+            }
+        }
+    }
+
+    void LoadSkills()
+    {
+        SaveData loadedData = SaveLoadManager.Instance.LoadGame();
+        if (loadedData != null)
+        {
+            foreach (string id in loadedData.unlockedSkillsIDs)
+            {
+                Skill found = GameDatabase.Instance.GetSkillByID(id);
+                if (found != null) unlockedSkills.Add(found);
+            }
+            //unlockedSkills = loadedData.unlockedSkills ?? new List<Skill>();
+            skills = new Skill[loadedData.equipedSkillsIDs.Length];
+            if (loadedData.equipedSkillsIDs != null)
+            {
+                for (int i = 0; i < loadedData.equipedSkillsIDs.Length && i < skills.Length; i++)
+                {
+                    string id = loadedData.equipedSkillsIDs[i];
+                    if (!string.IsNullOrEmpty(id))
+                    {
+                        skills[i] = GameDatabase.Instance.GetSkillByID(id);
+                    }
+                }
+            }
+
+            for (int i = 0; i < skills.Length; i++)
+            {
+                if (skills[i] != null) EquipSkill(i, skills[i]);
+            }
+        }
+    }
+
+    public void UnlockSkill(Skill skill)
+    {
+        if (skill == null || unlockedSkills.Contains(skill))
+            return;
+
+        unlockedSkills.Add(skill);
+        SaveLoadManager.Instance.SaveGame("unlockedSkills", unlockedSkills);
+        Debug.Log($"✅ Desbloqueada: {skill.skillName}");
+
+        TryAutoEquipSkill(skill);
+    }
+
+    private bool TryAutoEquipSkill(Skill skill)
+    {
+        int slotCount = Mathf.Min(maxSkillSlot, skills.Length);
+
+        for (int i = 0; i < slotCount; i++)
+        {
+            // Antes se añadía la habilidad a unlockedSkills en cada vuelta del bucle (duplicados)
+            if (skills[i] == null)
+            {
+                EquipSkill(i, skill);
+
+                if (skillUI != null)
+                    skillUI.RefreshIcons();
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public List<Skill> GetUnlockedSkills()
+    {
+        return unlockedSkills;
+    }
+
+    public void EquipSkill(int slot, Skill skill)
+    {
+        if (slot >= 0 && slot < skills.Length)
+        {
+            skills[slot] = skill;
+            SaveLoadManager.Instance.SaveGame("equipedSkills", skills);
+            Debug.Log($"⚡ Equipada en slot {slot}: {skill?.skillName}");
+        }
+    }
+
+    public void UnequipSkill(int slot)
+    {
+        if (slot >= 0 && slot < skills.Length)
+        {
+            skills[slot] = null;
+            SaveLoadManager.Instance.SaveGame("equipedSkills", skills);
+        }
+    }
+
+    public Skill GetEquippedSkill(int slot)
+    {
+        if (slot >= 0 && slot < skills.Length)
+            return skills[slot];
+        return null;
+    }
+
+    #endregion
+
+    #region Camera & Model
 
     public Vector3 GetCameraRelativeDir(Vector2 inputDir)
     {
@@ -1269,9 +1507,6 @@ public class PlayerControl : Controller, IDamageable
         return ray.origin + ray.direction * 100f;
     }
 
-    //===================================================================================
-    //=====================       PLAYER MODEL VISUAL        ============================
-    //===================================================================================
     public void RotatePlayerModelToward(Vector3 dir, float rotateSpeed)
     {
         if (dir.sqrMagnitude < 0.0001f) return;
@@ -1280,34 +1515,28 @@ public class PlayerControl : Controller, IDamageable
         playerModel.rotation = Quaternion.Slerp(playerModel.rotation, targetRotation, rotateSpeed * Time.deltaTime);
     }
 
-    //===================================================================================
-    //=====================         HEALTH RELATED           ============================
-    //===================================================================================
+    #endregion
 
-    // ==================== RALENTIZACIÓN ====================
+    #region Health & Damage
 
-    // Multiplicador de velocidad de movimiento (1 = normal). Expira solo: quien lo aplica debe refrescarlo.
-    private float slowMultiplier = 1f;
-    private float slowUntil = -1f;
+    public bool IsInvulnerable => Time.time < invulnerableUntil;
 
-    private float CurrentSpeedMultiplier => Time.time < slowUntil ? slowMultiplier : 1f;
-
-    // Si ya hay una ralentización activa, se queda la más fuerte. La duración siempre se extiende.
-    public void ApplySlow(float multiplier, float duration)
+    //--> Never shortens an invulnerability that is already running
+    public void GrantInvulnerability(float duration)
     {
-        float m = Mathf.Clamp01(multiplier);
-
-        slowMultiplier = Time.time < slowUntil ? Mathf.Min(slowMultiplier, m) : m;
-        slowUntil = Mathf.Max(slowUntil, Time.time + Mathf.Max(0f, duration));
+        if (duration <= 0f) return;
+        invulnerableUntil = Mathf.Max(invulnerableUntil, Time.time + duration);
     }
 
     public void TakeDamage(in DamageInfo info)
     {
         if (isDead) return;
 
+        //--> Dash i-frames: the hit is ignored completely
+        if (IsInvulnerable) return;
+
         stats.ConsumeStat(StatsType.Health, (int)info.damage);
 
-        playerStatsManager.Consume(StatType.Vida, (int)info.damage);
         Anim.SetTrigger("Attacked");
         // 🔊 Sonido de recibir daño
         PlayAudio(onHit, sfxVolume);
@@ -1324,7 +1553,6 @@ public class PlayerControl : Controller, IDamageable
     {
         if (isDead) return;
 
-        playerStatsManager.Restore(StatType.Vida, amount);
         stats.RestoreCurrentStat(StatsType.Health, amount);
     }
 
@@ -1343,6 +1571,51 @@ public class PlayerControl : Controller, IDamageable
 
         // ✅ DeathScreenUI ahora controla el respawn después de la cuenta atrás
         // No llamar a Respawn() aquí - déjalo para el DeathScreenUI
+    }
+
+    #endregion
+
+    #region Audio
+
+    // Único control del loop de pasos. Solo suena al caminar en el suelo:
+    // no en dash, ataque, aire, muerte, cinemática ni con el personaje bloqueado.
+    private void UpdateFootsteps()
+    {
+        bool canWalk =
+            !isDead &&
+            !IsInputLocked &&
+            !blockVelocity &&
+            (!isPerformingAct || canMoveWhileActing) &&
+            IsGrounded() &&
+            Input.moveInput.magnitude > 0.1f &&
+            Mathf.Abs(rb.linearVelocity.y) < 1f;
+
+        Vector3 flatVelocity = rb.linearVelocity;
+        flatVelocity.y = 0f;
+
+        if (canWalk && flatVelocity.magnitude > 0.1f)
+            PlayFootstepLoop();
+        else
+            StopFootsteps();
+    }
+
+    private void PlayFootstepLoop()
+    {
+        if (isAudioMuted || walk == null || audioLoopSource == null) return;
+        if (audioLoopSource.isPlaying && audioLoopSource.clip == walk) return;
+
+        audioLoopSource.clip = walk;
+        audioLoopSource.loop = true;
+        audioLoopSource.volume = 1f;
+        audioLoopSource.Play();
+    }
+
+    public void StopFootsteps()
+    {
+        if (audioLoopSource != null && audioLoopSource.isPlaying && audioLoopSource.clip == walk)
+        {
+            audioLoopSource.Stop();
+        }
     }
 
     public void PlayAudio(AudioClip audio, float volume = 1)
@@ -1376,9 +1649,56 @@ public class PlayerControl : Controller, IDamageable
         }
     }
 
-    //===================================================================================
-    //=====================             DEBUG                ============================
-    //===================================================================================
+    /// <summary>
+    /// Silencia o reactiva todos los sonidos del jugador (movimiento, ataque, habilidades, etc.)
+    /// Útil para cinemáticas y eventos de cámara
+    /// </summary>
+    public void MutePlayerAudio(bool mute)
+    {
+        isAudioMuted = mute;
+
+        if (mute)
+        {
+            // Detener audio de loop (caminar)
+            if (audioLoopSource != null && audioLoopSource.isPlaying)
+            {
+                audioLoopSource.Stop();
+            }
+
+        }
+    }
+
+    #endregion
+
+    #region Controller Overrides (CMF)
+
+    public override Vector3 GetVelocity()
+    {
+        return savedVel;
+    }
+
+    public override Vector3 GetMovementVelocity()
+    {
+        return savedMoveVel;
+    }
+
+    public override bool IsGrounded()
+    {
+        return (currentState == ControllerState.Grounded || currentState == ControllerState.Sliding);
+    }
+
+    public Vector3 GetMomentum()
+    {
+        Vector3 _worldMomentum = momentum;
+
+        if (useLocalMomentum) _worldMomentum = tr.localToWorldMatrix * momentum;
+
+        return _worldMomentum;
+    }
+
+    #endregion
+
+    #region Debug
 
     public void ShowHitbox(Vector3 center, Vector3 size, Quaternion rot)
     {
@@ -1405,123 +1725,6 @@ public class PlayerControl : Controller, IDamageable
         debugBox.transform.localScale = size;
 
         return debugBox;
-    }
-
-
-    #region Events
-
-    private void OnJumpStart()
-    {
-        if (useLocalMomentum) momentum = tr.localToWorldMatrix * momentum;
-
-        momentum = VectorMath.RemoveDotVector(momentum, tr.up);
-
-        momentum += tr.up * jumpSpeed;
-
-        if (OnJump != null) OnJump(momentum);
-
-        if (useLocalMomentum) momentum = tr.worldToLocalMatrix * momentum;
-    }
-
-    private void OnGroundContactLost()
-    {
-        //If local momentum is used, transform momentum into world coordinates first;
-        if (useLocalMomentum) momentum = tr.localToWorldMatrix * momentum;
-        Vector3 _velocity = GetMovementVelocity();
-
-        //Check if the controller has both momentum and a current movement velocity;
-        if (_velocity.sqrMagnitude >= 0f && momentum.sqrMagnitude > 0f)
-        {
-            //Project momentum onto movement direction;
-            Vector3 _projectedMomentum = Vector3.Project(momentum, _velocity.normalized);
-
-            //Calculate dot product to determine whether momentum and movement are aligned;
-            float _dot = VectorMath.GetDotProduct(_projectedMomentum.normalized, _velocity.normalized);
-
-            //If current momentum is already pointing in the same direction as movement velocity,
-            //Don't add further momentum (or limit movement velocity) to prevent unwanted speed accumulation;
-            if (_projectedMomentum.sqrMagnitude >= _velocity.sqrMagnitude && _dot > 0f)
-            {
-                _velocity = Vector3.zero;
-            }
-            else if (_dot > 0f)
-            {
-                _velocity -= _projectedMomentum;
-            }
-        }
-
-        //Add movement velocity to momentum;
-        momentum += _velocity;
-
-        if (useLocalMomentum) momentum = tr.worldToLocalMatrix * momentum;
-        
-    }
-
-    private void OnGroundContactRegained()
-    {
-        //Call 'OnLand' event;
-        if (OnLand != null)
-        {
-            Vector3 _collisionVelocity = momentum;
-
-            //If local momentum is used, transform momentum into world coordinates first;
-            if (useLocalMomentum) _collisionVelocity = tr.localToWorldMatrix * _collisionVelocity;
-
-            OnLand(_collisionVelocity);
-        }
-    }
-
-    #endregion
-
-    #region Helper functions
-
-    private bool IsRisingOrFalling()
-    {
-        Vector3 _verticalMomentum = VectorMath.ExtractDotVector(GetMomentum(), tr.up);
-
-        float _limit = 0.001f;
-
-        return (_verticalMomentum.magnitude > _limit);
-    }
-
-    private bool IsGroundTooSteep()
-    {
-        if (!mover.IsGrounded()) return true;
-
-        return (Vector3.Angle(mover.GetGroundNormal(), tr.up) > slopeLimit);
-    }
-    #endregion
-
-    #region Getters
-    public override Vector3 GetVelocity()
-    {
-        return savedVel;
-    }
-
-    public override Vector3 GetMovementVelocity()
-    {
-        return savedMoveVel;
-    }
-
-    public override bool IsGrounded()
-    {
-        return (currentState == ControllerState.Grounded || currentState == ControllerState.Sliding);
-    }
-
-    public Vector3 GetMomentum()
-    {
-        Vector3 _worldMomentum = momentum;
-
-        if (useLocalMomentum) _worldMomentum = tr.localToWorldMatrix * momentum;
-
-        return _worldMomentum;
-    }
-
-    public bool IsJumpKeyPressed()
-    {
-        if (inputs == null) return false;
-
-        return inputs.IsJumpKeyPressed();
     }
 
     #endregion
