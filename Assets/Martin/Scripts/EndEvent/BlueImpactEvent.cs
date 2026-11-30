@@ -1,4 +1,5 @@
 using System.Collections;
+using Unity.Cinemachine;
 using UnityEngine;
 
 // Secuencia final del juego, despues de derrotar a Morgana:
@@ -16,6 +17,7 @@ public class BlueImpactEvent : MonoBehaviour
 {
     [Header("Blue Impact")]
     [SerializeField] private BlueImpact blueImpact;
+    [Tooltip("Punto FIJO del centro de la sala (a la altura final). No debe ser el cristal ni un hijo del cristal.")]
     [SerializeField] private Transform descendTarget;      // centro de la sala, a la altura final
     [SerializeField] private float descendSpeed = 1.2f;
     [SerializeField] private float descendTimeout = 20f;   // red de seguridad por si no llega
@@ -36,7 +38,12 @@ public class BlueImpactEvent : MonoBehaviour
     [SerializeField] private float continueScreenDelay = 6f;
 
     [Header("Camaras")]
+    // Las dos se mantienen activas por codigo (Hold Until Released) hasta que la
+    // siguiente toma el control, asi nunca se vuelve a la camara del jugador entre medio.
+    [Tooltip("Se mantiene hasta que entra la camara del descenso.")]
     [SerializeField] private CameraRequest chainCamera;
+    [Tooltip("Se mantiene hasta que el cristal termina de bajar. " +
+             "Si Follow/LookAt estan vacios (aqui y en la CinemachineCamera) se usa el cristal.")]
     [SerializeField] private CameraRequest descendCamera;
 
     [Header("UI de eleccion")]
@@ -112,15 +119,17 @@ public class BlueImpactEvent : MonoBehaviour
     {
         Debug.Log("[BlueImpact] Inicia el evento final");
 
+        PrepareCameras();
+
+        bool hasChainCam = IsConfigured(chainCamera);
+        bool hasDescendCam = IsConfigured(descendCamera);
+
         // 1. Se bloquea al jugador para la cinematica de las cadenas
         GameModeManager.Instance.SetMode(GameMode.Cutscene);
 
         if (playerControl != null) playerControl.MutePlayerAudio(true);
 
-        if (chainCamera != null && CameraEventRelay.Instance != null)
-        {
-            CameraEventRelay.Instance.Play(chainCamera);
-        }
+        if (hasChainCam) PlayCamera(chainCamera);
 
         yield return new WaitForSeconds(pauseBeforeChains);
 
@@ -129,17 +138,27 @@ public class BlueImpactEvent : MonoBehaviour
 
         yield return new WaitForSeconds(pauseAfterChains);
 
-        // 3. El cristal desciende al centro
-        if (descendCamera != null && CameraEventRelay.Instance != null)
+        // 3. El cristal desciende al centro.
+        // La camara del descenso INTERRUMPE a la de las cadenas: CameraDirector pasa
+        // directo de una a otra sin devolver la camara del jugador.
+        if (hasDescendCam)
         {
-            CameraEventRelay.Instance.Play(descendCamera);
+            PlayCamera(descendCamera);
+        }
+        else if (hasChainCam)
+        {
+            ReleaseCamera(chainCamera);
         }
 
         yield return DescendCrystal();
 
         yield return new WaitForSeconds(pauseAfterDescend);
 
-        // 4. Vuelve el control y el cristal queda disponible
+        // 4. Ahora si vuelve la camara del jugador
+        if (hasDescendCam) ReleaseCamera(descendCamera);
+        else if (hasChainCam) ReleaseCamera(chainCamera);
+
+        // Vuelve el control y el cristal queda disponible
         if (playerControl != null) playerControl.MutePlayerAudio(false);
 
         GameModeManager.Instance.SetMode(GameMode.Gameplay);
@@ -147,6 +166,83 @@ public class BlueImpactEvent : MonoBehaviour
         if (blueImpact != null) blueImpact.SetInteractable(true);
 
         Debug.Log("[BlueImpact] El jugador ya puede interactuar con el cristal");
+    }
+
+    // ---------- CAMARAS ----------
+
+    private void PrepareCameras()
+    {
+        // Sin esto, si la Duration de la camara se acaba antes de tiempo,
+        // CameraDirector devuelve la camara del jugador por un momento.
+        if (chainCamera != null)
+        {
+            chainCamera.holdUntilReleased = true;
+        }
+
+        if (descendCamera == null) return;
+
+        descendCamera.holdUntilReleased = true;
+        descendCamera.interruptCurrent = true;   // tiene que poder reemplazar a la de las cadenas
+
+        if (blueImpact == null) return;
+
+        Transform crystal = blueImpact.transform;
+
+        if (descendTarget != null && (descendTarget == crystal || descendTarget.IsChildOf(crystal)))
+        {
+            Debug.LogError("[BlueImpact] 'Descend Target' es el cristal (o un hijo suyo). Tiene que ser un punto " +
+                           "FIJO en el centro de la sala; si no, el cristal no baja o se persigue a si mismo.", this);
+        }
+
+        CinemachineCamera cam = descendCamera.camera;
+
+        // Follow: el cristal que se mueve, nunca el punto fijo de destino
+        bool camHasOwnFollow = cam != null && cam.Follow != null && cam.Follow != descendTarget;
+
+        if (descendCamera.followTarget == descendTarget ||
+            (descendCamera.followTarget == null && !camHasOwnFollow))
+        {
+            descendCamera.followTarget = crystal;
+        }
+
+        bool camHasOwnLookAt = cam != null && cam.LookAt != null && cam.LookAt != descendTarget;
+
+        if (descendCamera.lookAtTarget == descendTarget ||
+            (descendCamera.lookAtTarget == null && !camHasOwnLookAt))
+        {
+            descendCamera.lookAtTarget = crystal;
+        }
+
+        // Cinemachine ignora Follow/LookAt si la camara no tiene Position/Rotation Control
+        if (cam != null)
+        {
+            if (cam.GetCinemachineComponent(CinemachineCore.Stage.Body) == null)
+            {
+                Debug.LogWarning($"[BlueImpact] '{cam.name}' no tiene Position Control (ej. Follow / Orbital Follow): " +
+                                 "no va a seguir al cristal.", cam);
+            }
+
+            if (cam.GetCinemachineComponent(CinemachineCore.Stage.Aim) == null)
+            {
+                Debug.LogWarning($"[BlueImpact] '{cam.name}' no tiene Rotation Control (ej. Rotation Composer / Hard Look At): " +
+                                 "no va a mirar al cristal.", cam);
+            }
+        }
+    }
+
+    private static bool IsConfigured(CameraRequest request)
+    {
+        return request != null && (request.camera != null || request.cameraID != 0);
+    }
+
+    private static void PlayCamera(CameraRequest request)
+    {
+        if (CameraEventRelay.Instance != null) CameraEventRelay.Instance.Play(request);
+    }
+
+    private static void ReleaseCamera(CameraRequest request)
+    {
+        if (CameraEventRelay.Instance != null) CameraEventRelay.Instance.Release(request);
     }
 
     // ---------- CADENAS ----------
