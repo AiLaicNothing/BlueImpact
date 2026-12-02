@@ -71211,11 +71211,34 @@ PrefabInstance:
       propertyPath: Priority.m_Value
       value: -1
       objectReference: {fileID: 0}
+    - target: {fileID: 6529613891707316459, guid: 89c0de55f7703ac4fb6cf28a74f9727b, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -3.437622
+      objectReference: {fileID: 0}
+    - target: {fileID: 6529613891707316459, guid: 89c0de55f7703ac4fb6cf28a74f9727b, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 2.2100067
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 89c0de55f7703ac4fb6cf28a74f9727b, type: 3}
+Animator:
+  m_CorrespondingSourceObject: {fileID: 4984639224320957798, guid: 89c0de55f7703ac4fb6cf28a74f9727b, type: 3}
+  m_PrefabInstance: {fileID: 1136036586}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1136036588 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4308467313471020902, guid: 89c0de55f7703ac4fb6cf28a74f9727b, type: 3}
+  m_PrefabInstance: {fileID: 1136036586}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9dfa5b682dcd46bda6128250e975f58, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineCamera
 --- !u!1001 &1137927746
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -120747,7 +120770,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1763081039
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -120892,7 +120915,7 @@ Transform:
   m_GameObject: {fileID: 1763081038}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 791.52686, y: -163.12836, z: -361.09235}
+  m_LocalPosition: {x: 791.47845, y: -163.12999, z: -361.08322}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -148976,6 +148999,86 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 0
         m_IndexCount: 0
+--- !u!1 &2054378538
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2054378541}
+  - component: {fileID: 2054378540}
+  - component: {fileID: 2054378539}
+  m_Layer: 0
+  m_Name: Cinematics Video
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2054378539
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2054378538}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 199ecedbf7e17c041b00c488234b2ba5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CinematicVideos
+  planos:
+  - nombre: Paneo
+    camara: {fileID: 1136036588}
+    animador: {fileID: 1136036587}
+    nombreEstado: Cinematic 4
+  camaraGameplay: {fileID: 0}
+  tagJugador: Player
+  soloUnaVez: 1
+  fadeCanvas: {fileID: 0}
+  duracionFade: 0.8
+  pausaEnNegro: 0.2
+  videoPlayer: {fileID: 0}
+  videoCanvas: {fileID: 0}
+  permitirSaltar: 1
+--- !u!65 &2054378540
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2054378538}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 10, y: 10, z: 10}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!4 &2054378541
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2054378538}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 796.82104, y: -168.1, z: -346.3}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!43 &2055339229
 Mesh:
   m_ObjectHideFlags: 0
@@ -172675,3 +172778,4 @@ SceneRoots:
   - {fileID: 626870193}
   - {fileID: 1136036586}
   - {fileID: 1763081043}
+  - {fileID: 2054378541}
