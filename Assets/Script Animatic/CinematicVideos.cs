@@ -37,7 +37,7 @@ public class CinematicVideos : MonoBehaviour
     public bool permitirSaltar = true;  
 
     private const int PrioridadActiva = 100;
-    private const int PrioridadInactiva = 0;
+    private const int PrioridadInactiva = -1;
 
     private bool yaReproducida;
     private bool reproduciendo;
@@ -57,6 +57,25 @@ public class CinematicVideos : MonoBehaviour
         if (!other.CompareTag(tagJugador)) return;
         if (reproduciendo || (soloUnaVez && yaReproducida)) return;
 
+        // Resolver referencias de la escena persistente
+        if (CinematicRef.Instance != null && camaraGameplay == null)
+            camaraGameplay = CinematicRef.Instance.camaraGameplay;
+
+        if (fadeCanvas == null && FadeRef.Instance != null)
+            fadeCanvas = FadeRef.Instance.canvasGroup;
+
+        if ((videoPlayer == null || videoCanvas == null) && VideoRef.Instance != null)
+        {
+            if (videoPlayer == null) videoPlayer = VideoRef.Instance.videoPlayer;
+            if (videoCanvas == null) videoCanvas = VideoRef.Instance.videoCanvas;
+        }
+
+        if (camaraGameplay == null)
+        {
+            Debug.LogError("CinematicVideos: no se encontró la cámara de gameplay.");
+            return;
+        }
+
         StartCoroutine(RutinaCinematica());
     }
 
@@ -65,53 +84,62 @@ public class CinematicVideos : MonoBehaviour
         reproduciendo = true;
         yaReproducida = true;
 
-       // if (jugador != null) jugador.enabled = false;
+        int prioridadGameplayOriginal = camaraGameplay.Priority;
 
-        foreach (var p in planos) p.camara.Priority = PrioridadInactiva;
+        // if (jugador != null) jugador.enabled = false;
 
-        foreach (var p in planos)
+        try
         {
-            p.camara.Priority = PrioridadActiva;
-            if (camaraGameplay != null) camaraGameplay.Priority = PrioridadInactiva;
+            foreach (var p in planos)
+            {
+                p.camara.Priority = PrioridadActiva;
+                camaraGameplay.Priority = PrioridadInactiva;
 
-            p.animador.speed = 1f;
-            p.animador.Play(p.nombreEstado, 0, 0f);
+                p.animador.speed = 1f;
+                p.animador.Play(p.nombreEstado, 0, 0f);
 
-            yield return null;
-            yield return EsperarFinAnimacion(p);
+                yield return null;
+                yield return EsperarFinAnimacion(p);
 
-            p.camara.Priority = PrioridadInactiva;
+                p.camara.Priority = PrioridadInactiva;
+            }
+
+            yield return Fade(0f, 1f);
+
+            yield return PrepararVideo();
+            SetVideoVisible(true);
+            if (videoPlayer != null) videoPlayer.Play();
+            yield return null; 
+            yield return Fade(1f, 0f);   
+
+            yield return EsperarFinVideo();
+
+            yield return Fade(0f, 1f);
+
+            if (videoPlayer != null) videoPlayer.Stop();
+            SetVideoVisible(false);
+            camaraGameplay.Priority = prioridadGameplayOriginal;
+            yield return new WaitForSeconds(pausaEnNegro);
+
+            yield return Fade(1f, 0f);
         }
-
-        yield return Fade(0f, 1f);
-        SetVideoVisible(true);
-        if (camaraGameplay != null) camaraGameplay.Priority = PrioridadActiva; 
-        yield return new WaitForSeconds(pausaEnNegro);
-        yield return Fade(1f, 0f);
-
-        yield return ReproducirVideo();
-
-        yield return Fade(0f, 1f);
-        SetVideoVisible(false);
-        yield return new WaitForSeconds(pausaEnNegro);
-        yield return Fade(1f, 0f);
-
-       // if (jugador != null) jugador.enabled = true;
-        reproduciendo = false;
+        finally
+        {
+            if (videoPlayer != null) videoPlayer.Stop();
+            camaraGameplay.Priority = prioridadGameplayOriginal;
+            foreach (var p in planos)
+                if (p.camara != null) p.camara.Priority = PrioridadInactiva;
+            SetVideoVisible(false);
+            reproduciendo = false;
+        }
     }
-
-    private IEnumerator ReproducirVideo()
+    private IEnumerator EsperarFinVideo()
     {
         if (videoPlayer == null) yield break;
 
         bool terminado = false;
         VideoPlayer.EventHandler alTerminar = _ => terminado = true;
         videoPlayer.loopPointReached += alTerminar;
-
-        videoPlayer.Prepare();
-        while (!videoPlayer.isPrepared) yield return null;
-
-        videoPlayer.Play();
 
         while (!terminado)
         {
@@ -120,8 +148,24 @@ public class CinematicVideos : MonoBehaviour
             yield return null;
         }
 
-        videoPlayer.Stop();
         videoPlayer.loopPointReached -= alTerminar;
+    }
+    private IEnumerator PrepararVideo()
+    {
+        if (videoPlayer == null) yield break;
+
+        bool error = false;
+        VideoPlayer.ErrorEventHandler alError = (_, msg) =>
+        {
+            error = true;
+            Debug.LogError("Video error: " + msg);
+        };
+        videoPlayer.errorReceived += alError;
+
+        videoPlayer.Prepare();
+        while (!videoPlayer.isPrepared && !error) yield return null;
+
+        videoPlayer.errorReceived -= alError;
     }
 
     private IEnumerator EsperarFinAnimacion(Plano p)
