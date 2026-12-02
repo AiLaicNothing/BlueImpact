@@ -4985,6 +4985,7 @@ GameObject:
   - component: {fileID: 3598061137925226857}
   - component: {fileID: 7823255446661782776}
   - component: {fileID: 2832571357547982253}
+  - component: {fileID: 2673396095966093759}
   m_Layer: 7
   m_Name: Lune_2.0
   m_TagString: Player
@@ -5679,6 +5680,20 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &2673396095966093759
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4350080309363066840}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f1cfd0f8ea65f348b3b9c610d334495, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CinematicRef
+  camaraGameplay: {fileID: 2048765309114527423}
+  brain: {fileID: 5482823938560920278}
 --- !u!1 &4368231005558785242
 GameObject:
   m_ObjectHideFlags: 0
@@ -6640,6 +6655,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8531594348396878225, guid: 30d0d4c15dc87084a96339b2d8fc54b4, type: 3}
       insertIndex: -1
       addedObject: {fileID: 94993890200255476}
+    - targetCorrespondingSourceObject: {fileID: 8531594348396878225, guid: 30d0d4c15dc87084a96339b2d8fc54b4, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2826573093737121629}
     - targetCorrespondingSourceObject: {fileID: 3593909578027792535, guid: 30d0d4c15dc87084a96339b2d8fc54b4, type: 3}
       insertIndex: -1
       addedObject: {fileID: 514167297358442504}
@@ -6918,6 +6936,20 @@ CapsuleCollider:
   m_Height: 4
   m_Direction: 1
   m_Center: {x: 0, y: 1.8, z: 0}
+--- !u!114 &2826573093737121629
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7787345315666852633}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f1cfd0f8ea65f348b3b9c610d334495, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CinematicRef
+  camaraGameplay: {fileID: 2048765309114527423}
+  brain: {fileID: 5482823938560920278}
 --- !u!4 &7858791269309910838 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8603128251157212606, guid: 30d0d4c15dc87084a96339b2d8fc54b4, type: 3}

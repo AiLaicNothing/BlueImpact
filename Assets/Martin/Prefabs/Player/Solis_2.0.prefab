@@ -24867,6 +24867,7 @@ GameObject:
   - component: {fileID: 7229695871523193325}
   - component: {fileID: 43664550972195173}
   - component: {fileID: 1661895749171199605}
+  - component: {fileID: 5743732156563227383}
   m_Layer: 7
   m_Name: Solis_2.0
   m_TagString: Player
@@ -25168,22 +25169,6 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 561212906989133550}
         m_TargetAssemblyTypeName: PlayerInputHandler, Assembly-CSharp
-        m_MethodName: OnMelee
-        m_Mode: 0
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
-    m_ActionId: 8de24897-6afe-4e44-b64f-01acb215d7b9
-    m_ActionName: 'Player/OnMelee[/Keyboard/f]'
-  - m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 561212906989133550}
-        m_TargetAssemblyTypeName: PlayerInputHandler, Assembly-CSharp
         m_MethodName: OnSkill1
         m_Mode: 0
         m_Arguments:
@@ -25327,6 +25312,7 @@ MonoBehaviour:
   isPerformingAct: 0
   blockVelocity: 0
   canMoveWhileActing: 0
+  skillHoldsControl: 0
   lockOnTarget: {fileID: 7229695871523193325}
 --- !u!114 &7948197090427199833
 MonoBehaviour:
@@ -25494,6 +25480,20 @@ MonoBehaviour:
   mpRegen: 5
   currentStamina: 0
   staminaRegen: 4
+--- !u!114 &5743732156563227383
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6317290452092611868}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f1cfd0f8ea65f348b3b9c610d334495, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CinematicRef
+  camaraGameplay: {fileID: 8872404699618697903}
+  brain: {fileID: 2642525779853872107}
 --- !u!1 &6539985239279398479
 GameObject:
   m_ObjectHideFlags: 0

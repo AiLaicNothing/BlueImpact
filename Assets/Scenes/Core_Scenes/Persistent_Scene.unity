@@ -2958,7 +2958,7 @@ MonoBehaviour:
   m_HandleRect: {fileID: 43986582}
   m_Direction: 2
   m_Value: 0
-  m_Size: 0.99996454
+  m_Size: 0.99999136
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -8393,6 +8393,7 @@ GameObject:
   - component: {fileID: 668562152}
   - component: {fileID: 668562151}
   - component: {fileID: 668562150}
+  - component: {fileID: 668562153}
   m_Layer: 5
   m_Name: FadeToCinematics
   m_TagString: Untagged
@@ -8428,8 +8429,8 @@ CanvasGroup:
   m_GameObject: {fileID: 668562148}
   m_Enabled: 1
   m_Alpha: 0
-  m_Interactable: 1
-  m_BlocksRaycasts: 1
+  m_Interactable: 0
+  m_BlocksRaycasts: 0
   m_IgnoreParentGroups: 0
 --- !u!114 &668562151
 MonoBehaviour:
@@ -8469,6 +8470,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 668562148}
   m_CullTransparentMesh: 1
+--- !u!114 &668562153
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 668562148}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cdf56fab1a246b8459e32cbec87f39e8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FadeRef
+  canvasGroup: {fileID: 668562150}
 --- !u!1 &691481340
 GameObject:
   m_ObjectHideFlags: 0
@@ -13688,7 +13702,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0.000029140934}
+  m_AnchoredPosition: {x: 0, y: 0.0000140236325}
   m_SizeDelta: {x: 0, y: 300}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1192821551
@@ -17672,6 +17686,7 @@ GameObject:
   - component: {fileID: 1569656934}
   - component: {fileID: 1569656933}
   - component: {fileID: 1569656932}
+  - component: {fileID: 1569656937}
   m_Layer: 0
   m_Name: QuestCanvas
   m_TagString: Untagged
@@ -17788,6 +17803,18 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 0}
+--- !u!225 &1569656937
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1569656931}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1569830260
 GameObject:
   m_ObjectHideFlags: 0
@@ -17844,6 +17871,7 @@ GameObject:
   - component: {fileID: 1588874285}
   - component: {fileID: 1588874284}
   - component: {fileID: 1588874283}
+  - component: {fileID: 1588874287}
   m_Layer: 5
   m_Name: Canvas
   m_TagString: Untagged
@@ -17952,6 +17980,21 @@ Canvas:
   m_SortingLayerID: 0
   m_SortingOrder: 0
   m_TargetDisplay: 0
+--- !u!114 &1588874287
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1588874281}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 45ece0748c5f4954bbd64fe9ff3d1d9c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UIRef
+  elementosUI:
+  - {fileID: 1620328052}
+  - {fileID: 1569656937}
 --- !u!1 &1592962177
 GameObject:
   m_ObjectHideFlags: 0
@@ -18396,6 +18439,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1620328050}
   - component: {fileID: 1620328051}
+  - component: {fileID: 1620328052}
   m_Layer: 5
   m_Name: Player_UI
   m_TagString: Untagged
@@ -18439,6 +18483,18 @@ MonoBehaviour:
   hpSlider: {fileID: 624026431}
   staminaSlider: {fileID: 584224676}
   manaSlider: {fileID: 88688937}
+--- !u!225 &1620328052
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1620328049}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1631926265
 GameObject:
   m_ObjectHideFlags: 0

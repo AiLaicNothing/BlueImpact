@@ -31,13 +31,17 @@ public class Cinematics : MonoBehaviour
     public float pausaEnNegro = 0.2f;
 
     private const int PrioridadActiva = 100;
-    private const int PrioridadInactiva = 0;
+    private const int PrioridadInactiva = -1;
 
     private bool yaReproducida;
     private bool reproduciendo;
 
     [Header("Cinemachine")]
     public CinemachineBrain brain;
+
+    [Header("UI")]
+    public CanvasGroup[] elementosUI;
+
     private void Reset()
     {
         GetComponent<Collider>().isTrigger = true;
@@ -48,6 +52,25 @@ public class Cinematics : MonoBehaviour
         if (!other.CompareTag(tagJugador)) return;
         if (reproduciendo || (soloUnaVez && yaReproducida)) return;
 
+
+        if (CinematicRef.Instance != null)
+        {
+            if (camaraGameplay == null) camaraGameplay = CinematicRef.Instance.camaraGameplay;
+            if (brain == null) brain = CinematicRef.Instance.brain;
+        }
+
+        if (fadeCanvas == null && FadeRef.Instance != null)
+            fadeCanvas = FadeRef.Instance.canvasGroup;
+
+        if ((elementosUI == null || elementosUI.Length == 0) && UIRef.Instance != null)
+            elementosUI = UIRef.Instance.elementosUI;
+
+        if (brain == null)
+        {
+            Debug.LogError("Cinematics: no se encontró el CinemachineBrain.");
+            return;
+        }
+
         StartCoroutine(RutinaCinematica());
     }
 
@@ -56,7 +79,8 @@ public class Cinematics : MonoBehaviour
         reproduciendo = true;
         yaReproducida = true;
 
-       // if (jugador != null) jugador.enabled = false;
+        // if (jugador != null) jugador.enabled = false;
+        int prioridadGameplayOriginal = camaraGameplay != null ? camaraGameplay.Priority : 0;
 
         var blendOriginal = brain.DefaultBlend;
 
@@ -65,12 +89,13 @@ public class Cinematics : MonoBehaviour
             brain.DefaultBlend = new CinemachineBlendDefinition(
                 CinemachineBlendDefinition.Styles.Cut, 0f);
 
-            foreach (var p in planos) p.camara.Priority = PrioridadInactiva;
+            //foreach (var p in planos) p.camara.Priority = PrioridadInactiva;
 
             foreach (var p in planos)
             {
                 yield return Fade(0f, 1f);
 
+                MostrarUI(false);
                 p.camara.Priority = PrioridadActiva;
                 if (camaraGameplay != null) camaraGameplay.Priority = PrioridadInactiva;
 
@@ -89,7 +114,7 @@ public class Cinematics : MonoBehaviour
             }
 
             yield return Fade(0f, 1f);
-            if (camaraGameplay != null) camaraGameplay.Priority = PrioridadActiva;
+            if (camaraGameplay != null) camaraGameplay.Priority = prioridadGameplayOriginal;
             yield return new WaitForSeconds(pausaEnNegro);
             yield return Fade(1f, 0f);
         }
@@ -97,10 +122,22 @@ public class Cinematics : MonoBehaviour
         {
             brain.DefaultBlend = blendOriginal;
             //if (jugador != null) jugador.enabled = true;
+            MostrarUI(true);
             reproduciendo = false;
         }
     }
+    private void MostrarUI(bool mostrar)
+    {
+        if (elementosUI == null) return;
 
+        foreach (var cg in elementosUI)
+        {
+            if (cg == null) continue;
+            cg.alpha = mostrar ? 1f : 0f;
+            cg.interactable = mostrar;
+            cg.blocksRaycasts = mostrar;
+        }
+    }
     private IEnumerator EsperarFinAnimacion(Plano p)
     {
         while (true)
