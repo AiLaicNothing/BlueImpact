@@ -2959,7 +2959,7 @@ MonoBehaviour:
   m_HandleRect: {fileID: 43986582}
   m_Direction: 2
   m_Value: 0
-  m_Size: 1
+  m_Size: 0.9999884
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -3892,6 +3892,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 392874385}
+  - component: {fileID: 392874386}
   m_Layer: 0
   m_Name: "\u2500\u2500\u2500\u2500CANVAS\u2500\u2500\u2500\u2500 "
   m_TagString: Untagged
@@ -3916,6 +3917,26 @@ Transform:
   - {fileID: 601311084}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &392874386
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 392874384}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f78bf0a145484b45ba632510639a470, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::IntroVideo
+  fadeCanvas: {fileID: 0}
+  duracionFade: 0.8
+  pausaEnNegro: 0.2
+  videoPlayer: {fileID: 0}
+  videoCanvas: {fileID: 0}
+  permitirSaltar: 1
+  soloUnaVez: 1
+  tiempoMaxEspera: 3
 --- !u!1 &394319644
 GameObject:
   m_ObjectHideFlags: 0
@@ -13703,7 +13724,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0.000022964698}
+  m_AnchoredPosition: {x: 0, y: 0.00019760002}
   m_SizeDelta: {x: 0, y: 300}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1192821551
