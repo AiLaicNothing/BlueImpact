@@ -33,6 +33,20 @@ public class PauseManager : MonoBehaviour
         Instance = this;
     }
 
+    private void OnEnable()
+    {
+        PlayerSpawn_Manager.OnPlayerSpawned += HandlePlayerSpawned;
+    }
+
+    // Si quedó una pausa abierta de antes (por ejemplo, Escape en la selección de personaje),
+    // al aparecer el jugador se cierra para empezar a jugar normal.
+    private void HandlePlayerSpawned(PlayerControl player)
+    {
+        if (isPaused) Resume();
+        else if (Time.timeScale == 0f && (GamepadCursor.Instance == null || !GamepadCursor.Instance.HasOpenPanels))
+            Time.timeScale = 1f;
+    }
+
     private void Start()
     {
         if (pausePanelCanvasGroup == null)
@@ -56,10 +70,16 @@ public class PauseManager : MonoBehaviour
     {
         if (playerInputHandler == null)
             TrySubscribe();
+
+        // Respaldo: si algo apagó la acción compartida de Pausa, volver a encenderla
+        if (playerInputHandler != null && playerInputHandler.pauseAction != null && !playerInputHandler.pauseAction.enabled)
+            playerInputHandler.pauseAction.Enable();
     }
 
     private void OnDisable()
     {
+        PlayerSpawn_Manager.OnPlayerSpawned -= HandlePlayerSpawned;
+
         if (playerInputHandler != null && playerInputHandler.pauseAction != null)
             playerInputHandler.pauseAction.performed -= OnPauseInput;
     }
@@ -83,6 +103,9 @@ public class PauseManager : MonoBehaviour
         // Muerto: no se puede pausar
         if (DeathScreenUI.IsPlayerDead) return;
 
+        // Todavía no hay jugador (menú o selección de personaje): Escape no pausa
+        if (!isPaused && !HasPlayer()) return;
+
         var gc = GamepadCursor.Instance;
 
         // Escape cierra primero el panel activo (ajustes, popup, etc.)
@@ -103,7 +126,7 @@ public class PauseManager : MonoBehaviour
 
     public void Pause()
     {
-        if (isPaused || DeathScreenUI.IsPlayerDead) return;
+        if (isPaused || DeathScreenUI.IsPlayerDead || !HasPlayer()) return;
 
         // Al abrir la pausa, se cierran los demás paneles (popups, etc.)
         GamepadCursor.Instance?.CloseAllExcept(this);
@@ -146,6 +169,13 @@ public class PauseManager : MonoBehaviour
     }
 
     // ---------- HELPERS ----------
+
+    // Hay un jugador en juego (no estamos en el menú ni en la selección de personaje)
+    private static bool HasPlayer()
+    {
+
+        return PlayerSpawn_Manager.Instance == null || PlayerSpawn_Manager.Instance.CurrentPlayerControl != null;
+    }
 
     private void SetPanelVisible(bool visible)
     {

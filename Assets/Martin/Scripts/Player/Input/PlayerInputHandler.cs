@@ -83,6 +83,11 @@ public class PlayerInputHandler : CharacterInput
 
     private void OnDestroy()
     {
+        // Las acciones vienen del asset compartido de Resources: si otro jugador sigue vivo
+        // (cambio de personaje, respawn), apagarlas aquí le quitaría Pausa y Journal.
+        foreach (var other in FindObjectsByType<PlayerInputHandler>(FindObjectsSortMode.None))
+            if (other != null && other != this) return;
+
         pauseAction?.Disable();
         journalAction?.Disable();
     }
