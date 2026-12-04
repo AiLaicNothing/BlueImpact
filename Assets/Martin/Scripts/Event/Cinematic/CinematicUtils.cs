@@ -39,6 +39,20 @@ public static class CinematicUtils
         return player != null ? player.CurrentCharacterInfo : null;
     }
 
+    // Name of the current character ("Lune" / "Solis"), or empty if unknown.
+    public static string GetCurrentCharacterName()
+    {
+        CharacterInfo info = GetCurrentCharacter();
+
+        return info != null && info.data != null ? info.data.characterName : string.Empty;
+    }
+
+    public static bool IsCharacter(string characterName, string expected)
+    {
+        return !string.IsNullOrEmpty(characterName) &&
+               string.Equals(characterName.Trim(), expected, StringComparison.OrdinalIgnoreCase);
+    }
+
     // Humanoid rigs: the Head bone. Otherwise the first child whose name contains
     // `boneName`. Last resort: the player root.
     public static Transform GetHead(PlayerControl player, string boneName = "Head")
@@ -144,3 +158,4 @@ public static class CinematicUtils
         else if (CameraEventSystem.Instance != null) CameraEventSystem.Instance.Release(r);
     }
 }
+

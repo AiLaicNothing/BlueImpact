@@ -3,8 +3,6 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// View only: the panel, background, portraits and text.
-// DialogueSystem decides what to show and when.
 public class DialogueUI : MonoBehaviour
 {
     [Header("Root")]
@@ -145,7 +143,7 @@ public class DialogueUI : MonoBehaviour
         // Text (hidden until the typewriter reveals it)
         if (body != null)
         {
-            body.text = line.text ?? string.Empty;
+            body.text = line.GetText();
             body.maxVisibleCharacters = 0;
             body.ForceMeshUpdate();
         }

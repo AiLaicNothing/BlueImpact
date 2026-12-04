@@ -2,14 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// =========================
-// DIALOGUE DATA
-// =========================
-// A dialogue can live in two places:
-//  - A Dialogue_Data asset (Create > World/Dialogue). Reusable, but it can't reference
-//    scene objects, so cameras must use the CameraRequest "Camera ID".
-//  - An inline DialogueContent on a scene component (e.g. CinematicEvent). There you can
-//    drag the CinemachineCamera directly.
 
 [CreateAssetMenu(fileName = "Dialogue", menuName = "World/Dialogue")]
 public class Dialogue_Data : ScriptableObject
@@ -91,7 +83,16 @@ public class DialogueLine
 
     [Header("Text")]
     [TextArea(3, 6)]
+    [Tooltip("Shared text. Used when the current character has no text of its own below.")]
     public string text;
+
+    [Tooltip("What is said when playing as Lune. Empty = use the shared Text.")]
+    [TextArea(3, 6)]
+    public string luneText;
+
+    [Tooltip("What is said when playing as Solis. Empty = use the shared Text.")]
+    [TextArea(3, 6)]
+    public string solisText;
 
     [Tooltip("0 = use the DialogueSystem default speed.")]
     [Min(0f)] public float charactersPerSecond;
@@ -104,7 +105,14 @@ public class DialogueLine
     public Sprite backgroundOverride;
 
     [Header("Audio")]
+    [Tooltip("Shared voice. Used when the current character has no voice of its own below.")]
     public AudioClip voice;
+
+    [Tooltip("Voice when playing as Lune. Empty = use the shared Voice.")]
+    public AudioClip luneVoice;
+
+    [Tooltip("Voice when playing as Solis. Empty = use the shared Voice.")]
+    public AudioClip solisVoice;
 
     [Header("Camera")]
     public DialogueCameraAction cameraAction = DialogueCameraAction.None;
@@ -114,6 +122,32 @@ public class DialogueLine
     [Header("Hook")]
     [Tooltip("Optional. Raised through DialogueSystem.OnLineEvent when this line starts.")]
     public string lineEvent;
+
+    // =========================
+    // TEXT / VOICE RESOLUTION
+    // =========================
+    // Works on every line (player or NPC), so an NPC can also answer
+    // differently depending on who they are talking to.
+
+    public string GetText()
+    {
+        string characterName = CinematicUtils.GetCurrentCharacterName();
+
+        if (CinematicUtils.IsCharacter(characterName, "Lune") && !string.IsNullOrWhiteSpace(luneText)) return luneText;
+        if (CinematicUtils.IsCharacter(characterName, "Solis") && !string.IsNullOrWhiteSpace(solisText)) return solisText;
+
+        return text ?? string.Empty;
+    }
+
+    public AudioClip GetVoice()
+    {
+        string characterName = CinematicUtils.GetCurrentCharacterName();
+
+        if (CinematicUtils.IsCharacter(characterName, "Lune") && luneVoice != null) return luneVoice;
+        if (CinematicUtils.IsCharacter(characterName, "Solis") && solisVoice != null) return solisVoice;
+
+        return voice;
+    }
 
     // =========================
     // SPEAKER RESOLUTION

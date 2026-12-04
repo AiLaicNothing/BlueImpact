@@ -150,7 +150,7 @@ public class DialogueSystem : MonoBehaviour
             DialogueLine line = current.lines[i];
             if (line == null) continue;
 
-            if (debug) Debug.Log($"[DialogueSystem] Line {i}: {line.GetSpeakerName()}: {line.text}", this);
+            if (debug) Debug.Log($"[DialogueSystem] Line {i}: {line.GetSpeakerName()}: {line.GetText()}", this);
 
             ApplyCamera(line);
 
@@ -158,9 +158,10 @@ public class DialogueSystem : MonoBehaviour
 
             if (!string.IsNullOrEmpty(line.lineEvent)) OnLineEvent?.Invoke(line.lineEvent);
 
-            PlayVoice(line.voice);
+            AudioClip voice = line.GetVoice();
+            PlayVoice(voice);
 
-            yield return TypeLine(line);
+            yield return TypeLine(line, voice);
             if (skipRequested) break;
 
             // Don't let the press that completed the text also skip the line.
@@ -174,7 +175,7 @@ public class DialogueSystem : MonoBehaviour
         Finish();
     }
 
-    private IEnumerator TypeLine(DialogueLine line)
+    private IEnumerator TypeLine(DialogueLine line, AudioClip voice)
     {
         int total = ui.CharacterCount;
         float cps = line.charactersPerSecond > 0f ? line.charactersPerSecond : defaultCharactersPerSecond;
@@ -201,7 +202,7 @@ public class DialogueSystem : MonoBehaviour
 
             if (next != visible)
             {
-                if (line.voice == null && typingBlip != null && voiceSource != null &&
+                if (voice == null && typingBlip != null && voiceSource != null &&
                     next / blipEveryNCharacters != visible / blipEveryNCharacters)
                 {
                     voiceSource.PlayOneShot(typingBlip);
