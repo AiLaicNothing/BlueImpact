@@ -18,11 +18,15 @@ public class CameraID : MonoBehaviour
 
     private void OnEnable()
     {
-        if (cameraReference != null) return;
+        if (cameraReference == null) cameraReference = GetComponent<CinemachineCamera>();
+
+        // Lets CameraRequest.cameraID find this camera from any loaded scene
+        // (needed for cameras used from ScriptableObjects, e.g. Dialogue_Data).
+        CameraDirector.Register(id, cameraReference);
     }
 
     private void OnDisable()
     {
-        
+        CameraDirector.Unregister(id, cameraReference);
     }
 }

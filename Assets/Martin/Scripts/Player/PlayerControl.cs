@@ -45,6 +45,10 @@ public class PlayerControl : Controller, IDamageable
     [SerializeField] private float rotSpeed = 10f;
     [SerializeField] private Transform playerModel;
 
+    [Header("Lock")]
+    [SerializeField] private LayerMask groundMask;
+    [SerializeField] private float snapMaxDistance = 20f;
+
     #endregion
 
     #region Inspector - Dash
@@ -439,28 +443,44 @@ public class PlayerControl : Controller, IDamageable
         }
 
         IsInputLocked = true;
-
-        // 🔒 Guardar constraints previos SOLO si no estaba bloqueado
         previousConstraints = rb.constraints;
 
-        // Congelar completamente el Rigidbody
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
-        rb.constraints = RigidbodyConstraints.FreezeAll;
 
+        // NEW: if airborne (jump/dash), put the player on the floor first
+        if (!IsGrounded())
+            SnapToGround();
+
+        // NEW: don't leave jump/fall/dash states running
+        if (moveSM != null && !(moveSM.currentState is P_Iddle_State))
+            moveSM.ChangeState(iddle_State);
+        if (actionSM != null && actionSM.currentState == dash_AState)
+            actionSM.ChangeState(iddle_AState);
+
+        rb.constraints = RigidbodyConstraints.FreezeAll;
         input.ClearInputs();
 
-        // Si se bloquea mientras camina, la maquina de estados queda congelada en "Move"
-        // y la animacion de caminar sigue en loop. Pasar a Idle antes de congelar.
-        if (moveSM != null && moveSM.currentState is P_Move_State)
-            moveSM.ChangeState(iddle_State);
-
         if (Anim != null)
-            Anim.SetBool("Walking", false);
-
-        if (showDebug)
         {
-            Debug.Log("[PlayerControl] 🔒 CONTROL BLOQUEADO - Rigidbody congelado");
+            Anim.SetBool("Walking", false);
+            Anim.SetBool("Falling", false);
+        }
+    }
+
+    private void SnapToGround()
+    {
+        Collider col = GetComponent<Collider>();
+        Vector3 origin = col.bounds.center;
+        float feetOffset = rb.position.y - col.bounds.min.y;   // distance from pivot to collider bottom
+
+        if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, snapMaxDistance, 
+            groundMask, QueryTriggerInteraction.Ignore))
+        {
+            Vector3 p = rb.position;
+            p.y = hit.point.y + feetOffset;
+            rb.position = p;
+            transform.position = p;   // apply immediately, before FreezeAll
         }
     }
 

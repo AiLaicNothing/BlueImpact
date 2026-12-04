@@ -11,6 +11,11 @@ public class GameModeManager : MonoBehaviour
     // Permite que otros scripts sepan si GameModeManager está listo
     public static bool IsInitialized { get; private set; } = false;
 
+    // During cinematics and dialogues, all player inputs must be ignored
+    public static bool IsCinematicMode =>
+        Instance != null &&
+        (Instance.CurrentMode == GameMode.Cutscene || Instance.CurrentMode == GameMode.Dialogue);
+
     private void Awake()
     {
         // Si ya existe una instancia
@@ -45,7 +50,7 @@ public class GameModeManager : MonoBehaviour
         CurrentMode = newMode;
         Debug.Log($"Game Mode → {CurrentMode}");
 
-        // ✅ CONTROLAR CURSOR AUTOMÁTICAMENTE
+        // CONTROLAR CURSOR AUTOMÁTICAMENTE
         UpdateCursorState(newMode);
 
         // Escape (en el Editor) libera el cursor despues de que lo bloqueamos.
@@ -82,14 +87,14 @@ public class GameModeManager : MonoBehaviour
     }
 
     /// <summary>
-    /// ✅ Controla la visibilidad y bloqueo del cursor según el GameMode
+    /// Controla la visibilidad y bloqueo del cursor según el GameMode
     /// </summary>
     private void UpdateCursorState(GameMode mode)
     {
         switch (mode)
         {
             case GameMode.Gameplay:
-                // ❌ Sin mouse, bloqueado al centro
+                // Sin mouse, bloqueado al centro
                 Cursor.visible = false;
                 Cursor.lockState = CursorLockMode.Locked;
                 break;
@@ -98,7 +103,7 @@ public class GameModeManager : MonoBehaviour
             case GameMode.Puzzle:
             case GameMode.Dialogue:
             case GameMode.Cutscene:
-                // ✅ Con mouse, visible
+                // Con mouse, visible
                 Cursor.visible = true;
                 Cursor.lockState = CursorLockMode.None;
                 break;
@@ -106,7 +111,7 @@ public class GameModeManager : MonoBehaviour
     }
 
     /// <summary>
-    /// ✅ Método público para controlar el cursor manualmente si es necesario
+    /// Método público para controlar el cursor manualmente si es necesario
     /// </summary>
     public void SetCursorState(bool visible, CursorLockMode lockMode)
     {
@@ -115,7 +120,7 @@ public class GameModeManager : MonoBehaviour
     }
 
     /// <summary>
-    /// ✅ Mostrar cursor
+    /// Mostrar cursor
     /// </summary>
     public void ShowCursor()
     {
@@ -124,7 +129,7 @@ public class GameModeManager : MonoBehaviour
     }
 
     /// <summary>
-    /// ✅ Ocultar y bloquear cursor
+    /// Ocultar y bloquear cursor
     /// </summary>
     public void HideCursor()
     {

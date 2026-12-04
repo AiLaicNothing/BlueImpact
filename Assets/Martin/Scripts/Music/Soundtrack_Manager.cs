@@ -116,7 +116,7 @@ public class Soundtrack_Manager : MonoBehaviour
     {
         zoneTrack = track;
 
-        if (bossTrack == null)TransitionTo(track, zoneTransition, silenceGap);
+        if (bossTrack == null) TransitionTo(track, zoneTransition, silenceGap);
     }
 
     // Switches to boss music, overriding zone music.
@@ -170,6 +170,11 @@ public class Soundtrack_Manager : MonoBehaviour
         }
 
         if (track == null || track.clip == null) return; // a "silent" zone
+
+        // Only one music at a time: if Audio_Manager is still playing general music
+        // (e.g. the main menu theme), fade it out while the game music comes in.
+        if (Audio_Manager.Instance != null && Audio_Manager.Instance.IsMusicPlaying)
+            Audio_Manager.Instance.StopMusic(cut ? 0f : GetFadeInTime(track));
 
         // 2) If this song is still playing (e.g. it was fading out because the player
         //    stepped back over a border), just fade it back in: no restart, no jump.

@@ -70,6 +70,10 @@ public class Audio_Manager : MonoBehaviour
     {
         if (musicClip == null) return;
 
+        // Solo suena una música a la vez: si Soundtrack_Manager tiene música
+        // del juego sonando (zona/boss), se apaga con su propio fade.
+        if (Soundtrack_Manager.IsAvailable) Soundtrack_Manager.Instance.StopMusic();
+
         // Si llega otra canción durante un fade, se cancela el fade anterior
         // (antes dos corrutinas se pisaban el volumen).
         if (musicRoutine != null) StopCoroutine(musicRoutine);
@@ -91,6 +95,33 @@ public class Audio_Manager : MonoBehaviour
 
         yield return StartCoroutine(FadeAudioSource(musicSource, 0f, 1f, fadeDuration));
 
+        musicRoutine = null;
+    }
+
+    // Apaga la música general (por ejemplo, la del menú) con un fade.
+    // La llama Soundtrack_Manager cuando empieza la música del juego.
+    public void StopMusic(float fadeDuration = 1f)
+    {
+        if (musicRoutine != null) StopCoroutine(musicRoutine);
+
+        if (!musicSource.isPlaying && musicSource.clip == null)
+        {
+            musicRoutine = null;
+            return;
+        }
+
+        musicRoutine = StartCoroutine(FadeOutAndStop(fadeDuration));
+    }
+
+    public bool IsMusicPlaying => musicSource != null && musicSource.isPlaying;
+
+    private IEnumerator FadeOutAndStop(float fadeDuration)
+    {
+        if (musicSource.isPlaying)
+            yield return StartCoroutine(FadeAudioSource(musicSource, musicSource.volume, 0f, fadeDuration));
+
+        musicSource.Stop();
+        musicSource.clip = null;
         musicRoutine = null;
     }
 

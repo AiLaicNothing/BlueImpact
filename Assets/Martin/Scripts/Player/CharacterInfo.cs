@@ -11,6 +11,10 @@ public class CharacterInfo : ScriptableObject
     public Sprite portrait;
     public GameObject prefab;
 
+    [Header("Dialogue")]
+    [Tooltip("Expression sprites used when a dialogue line has Is Player on.")]
+    public DialogueCharacter dialogueCharacter;
+
 
     [Header("Stats value")]
     public int hp;

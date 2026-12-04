@@ -81,6 +81,25 @@ public class PlayerInputHandler : CharacterInput
         }
     }
 
+    private void OnEnable()
+    {
+        if (GameModeManager.Instance != null)
+            GameModeManager.Instance.OnGameModeChanged += HandleGameModeChanged;
+    }
+
+    private void OnDisable()
+    {
+        if (GameModeManager.Instance != null)
+            GameModeManager.Instance.OnGameModeChanged -= HandleGameModeChanged;
+    }
+
+    // Entering a cinematic/dialogue: forget anything pressed or held before it
+    // (a held move key, a buffered attack, a lock-on press...).
+    private void HandleGameModeChanged(GameMode mode)
+    {
+        if (mode == GameMode.Cutscene || mode == GameMode.Dialogue) ClearInputs();
+    }
+
     private void OnDestroy()
     {
         // Las acciones vienen del asset compartido de Resources: si otro jugador sigue vivo
@@ -109,16 +128,22 @@ public class PlayerInputHandler : CharacterInput
 
     public void OnMove(InputAction.CallbackContext context)
     {
+        if (GameModeManager.IsCinematicMode) return;
+
         moveInput = context.ReadValue<Vector2>();
     }
 
     public void OnJump(InputAction.CallbackContext context)
     {
+        if (GameModeManager.IsCinematicMode) return;
+
         hasJumped = true;
     }
 
     public void OnDash(InputAction.CallbackContext context)
     {
+        if (GameModeManager.IsCinematicMode) return;
+
         if (context.started)
         {
             hasDashed = true;
@@ -128,16 +153,22 @@ public class PlayerInputHandler : CharacterInput
     //--> Optional: can still be wired as a Unity Event
     public void OnAiming(InputAction.CallbackContext context)
     {
+        if (GameModeManager.IsCinematicMode) return;
+
         aimFromEvent = context.ReadValueAsButton();
     }
 
     public void OnLook(InputAction.CallbackContext context)
     {
+        if (GameModeManager.IsCinematicMode) return;
+
         lookInput = context.ReadValue<Vector2>();
     }
 
     public void OnLockTarget(InputAction.CallbackContext context)
     {
+        if (GameModeManager.IsCinematicMode) return;
+
         if (context.started)
         {
             onLockTarget = true;
@@ -146,11 +177,15 @@ public class PlayerInputHandler : CharacterInput
 
     public void OnScrollWheel(InputAction.CallbackContext context)
     {
+        if (GameModeManager.IsCinematicMode) return;
+
         scrollInput = context.ReadValue<Vector2>();
     }
 
     public void OnAttack(InputAction.CallbackContext context)
     {
+        if (GameModeManager.IsCinematicMode) return;
+
         if (context.started)
         {
             BufferAttack(AttackInputType.Primary);
@@ -159,6 +194,8 @@ public class PlayerInputHandler : CharacterInput
 
     public void OnMelee(InputAction.CallbackContext context)
     {
+        if (GameModeManager.IsCinematicMode) return;
+
         if (context.started)
         {
             BufferAttack(AttackInputType.Melee);
@@ -167,6 +204,8 @@ public class PlayerInputHandler : CharacterInput
 
     public void OnSkill1Pressed(InputAction.CallbackContext context)
     {
+        if (GameModeManager.IsCinematicMode) return;
+
         if (context.started)
         {
             skill1Pressed = true;
@@ -196,6 +235,8 @@ public class PlayerInputHandler : CharacterInput
     // Antes cada habilidad tenía el mismo bloque copiado con Debug.Log
     private void HandleSkillInput(InputAction.CallbackContext context, int index)
     {
+        if (GameModeManager.IsCinematicMode) return;
+
         if (context.started)
         {
             skillPressedIndex = index;
@@ -214,6 +255,14 @@ public class PlayerInputHandler : CharacterInput
         if (attackBufferCounter > 0)
         {
             attackBufferCounter -= Time.deltaTime;
+        }
+
+        // Cinematic / dialogue: no camera look and no aiming.
+        if (GameModeManager.IsCinematicMode)
+        {
+            gamepadLookInput = Vector2.zero;
+            isAiming = false;
+            return;
         }
 
         var pad = Gamepad.current;
@@ -276,3 +325,4 @@ public class PlayerInputHandler : CharacterInput
         onMelee = false;
     }
 }
+

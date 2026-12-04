@@ -89,8 +89,23 @@ public class LockOnTarget : MonoBehaviour
         if (aimIcon != null) P_TargetSelector_UI.Instance.HideIcon();
     }
 
+    private void OnEnable()
+    {
+        if (GameModeManager.Instance != null)
+            GameModeManager.Instance.OnGameModeChanged += HandleGameModeChanged;
+    }
+
+    // Cinematic / dialogue: release the lock so it stops rotating the camera and the model.
+    private void HandleGameModeChanged(GameMode mode)
+    {
+        if (mode == GameMode.Cutscene || mode == GameMode.Dialogue) ClearTarget();
+    }
+
     private void Update()
     {
+        // No lock-on input or target switching during cinematics.
+        if (GameModeManager.IsCinematicMode) return;
+
         HandleLockInput();
 
         if (!isTargeting)
@@ -134,6 +149,8 @@ public class LockOnTarget : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (GameModeManager.IsCinematicMode) return;
+
         if (!isTargeting || currentTarget == null)
             return;
 
@@ -587,6 +604,9 @@ public class LockOnTarget : MonoBehaviour
 
     private void OnDisable()
     {
+        if (GameModeManager.Instance != null)
+            GameModeManager.Instance.OnGameModeChanged -= HandleGameModeChanged;
+
         ClearTarget();
     }
 

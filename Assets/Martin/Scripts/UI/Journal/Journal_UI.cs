@@ -92,6 +92,9 @@ public class Journal_UI : MonoBehaviour
         // Muerto: no se puede abrir el journal
         if (DeathScreenUI.IsPlayerDead) return;
 
+        // Cinematica o dialogo: no se puede abrir el journal (si ya estaba abierto, si se puede cerrar)
+        if (!inJournal && GameModeManager.IsCinematicMode) return;
+
         var gc = GamepadCursor.Instance;
 
         // Deja que un panel de mayor prioridad se cierre primero.
@@ -112,6 +115,9 @@ public class Journal_UI : MonoBehaviour
     public void OpenJournal()
     {
         if (inJournal) return;
+
+        // Also covers buttons/other scripts that open it directly.
+        if (GameModeManager.IsCinematicMode) return;
 
         ShowContentPanel(characterPanel);
 
