@@ -9,6 +9,8 @@ public class Stats_Panel : MonoBehaviour, IGamepadPanel
 {
     [Header("Portrait Zone")]
     [SerializeField] private Image characterIcon;
+    [Tooltip("Texto donde se muestra el nombre del personaje (opcional).")]
+    [SerializeField] private TextMeshProUGUI characterNameText;
     [SerializeField] private TextMeshProUGUI availablePointsText;
     private CharacterInfo data;
 
@@ -86,6 +88,7 @@ public class Stats_Panel : MonoBehaviour, IGamepadPanel
         data = Player_Manager.Instance.GetCharacterData();
         CharacterStatsManager.Instance.BeginEdit();
         characterIcon.sprite = data.data.characterImage;
+        if (characterNameText != null) characterNameText.text = data.data.characterName;
 
         CreateEntries();
         Refresh();

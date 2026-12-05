@@ -5,8 +5,26 @@ using UnityEngine.UI;
 
 public class StatRow : MonoBehaviour
 {
+    [System.Serializable]
+    public struct StatIcon
+    {
+        public StatsType type;
+        public Sprite icon;
+        [Tooltip("Color del icono. Con Alpha en 0 no se tiñe.")]
+        public Color color;
+    }
+
     [Header("Image")]
     [SerializeField] private Image statIcon;
+    [Tooltip("Icono para cada tipo de stat. Se llena una vez en el prefab StatRow_UI.")]
+    [SerializeField] private StatIcon[] statIcons =
+    {
+        new StatIcon { type = StatsType.Health,          color = new Color32(0xC0, 0x39, 0x2B, 0xFF) }, // rojo
+        new StatIcon { type = StatsType.Stamina,         color = new Color32(0x3F, 0xA3, 0x4D, 0xFF) }, // verde
+        new StatIcon { type = StatsType.Mana,            color = new Color32(0x2F, 0x6F, 0xD6, 0xFF) }, // azul
+        new StatIcon { type = StatsType.Physical_Damage, color = new Color32(0xD9, 0x82, 0x2B, 0xFF) }, // naranja
+        new StatIcon { type = StatsType.Magical_Damage,  color = new Color32(0x8E, 0x44, 0xAD, 0xFF) }, // morado
+    };
 
     [Header("Text References")]
     [SerializeField] private TextMeshProUGUI statsText;
@@ -29,6 +47,7 @@ public class StatRow : MonoBehaviour
         _eventSystem = EventSystem.current;
 
         statsText.text = statType.ToDisplayName();
+        ApplyIcon(statType);
 
         CharacterStatsManager.Instance.OnStatsChanged += Refresh;
 
@@ -43,7 +62,29 @@ public class StatRow : MonoBehaviour
 
     private void OnDestroy()
     {
-        CharacterStatsManager.Instance.OnStatsChanged -= Refresh;
+        if (CharacterStatsManager.Instance != null)
+            CharacterStatsManager.Instance.OnStatsChanged -= Refresh;
+    }
+
+    // Pone el icono y el color del tipo de stat.
+    // Sin sprite deja el del prefab; con Alpha 0 no cambia el color.
+    private void ApplyIcon(StatsType statType)
+    {
+        if (statIcon == null || statIcons == null) return;
+
+        foreach (StatIcon entry in statIcons)
+        {
+            if (entry.type != statType) continue;
+
+            if (entry.icon != null)
+            {
+                statIcon.sprite = entry.icon;
+                statIcon.preserveAspect = true;
+            }
+
+            if (entry.color.a > 0f) statIcon.color = entry.color;
+            return;
+        }
     }
 
     public void Refresh()

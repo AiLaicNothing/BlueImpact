@@ -5425,6 +5425,10 @@ MonoBehaviour:
   coyoteTime: 0.15
   rotSpeed: 10
   playerModel: {fileID: 7197510328609456854}
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 0
+  snapMaxDistance: 20
   dashDistance: 6.5
   dashDuration: 0.36
   dashCost: 20
@@ -5802,7 +5806,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineImpulseListener
   ApplyAfter: 2
-  ChannelMask: 0
+  ChannelMask: -1
   Gain: 1
   Use2DDistance: 0
   UseCameraSpace: 1
