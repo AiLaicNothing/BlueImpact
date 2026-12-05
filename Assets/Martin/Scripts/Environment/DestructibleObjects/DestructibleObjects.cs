@@ -7,7 +7,7 @@ public class DestructibleObjects : MonoBehaviour, IDamageable
     AudioSource audioSource;
     Material thisMaterial;
     private Collider col;
-    private Renderer rend;
+    private Renderer[] rends;
     [SerializeField] GameObject brokenPrefab;
     [SerializeField] AudioClip destructionClip;
     [Header("Explosion Settings")]
@@ -20,6 +20,8 @@ public class DestructibleObjects : MonoBehaviour, IDamageable
     [Header("Options")]
     [SerializeField] bool thisMaterialIsToon;
     [SerializeField] bool forPuzzles;
+    [SerializeField] bool autoAlignCenters = true;
+    [SerializeField] Vector3 spawnOffset = Vector3.zero;
 
     private Vector3 startPos;
     private Quaternion startRot;
@@ -31,8 +33,12 @@ public class DestructibleObjects : MonoBehaviour, IDamageable
         startPos = transform.position;
         startRot = transform.rotation;
         rb = GetComponent<Rigidbody>(); 
-        col = GetComponent<Collider>();
-        rend = GetComponent<Renderer>();
+        col = GetComponent<Collider>(); 
+        rends = GetComponentsInChildren<Renderer>();
+        if (rends.Length > 0)
+        {
+            thisMaterial = rends[0].sharedMaterial;
+        }
         thisMaterial = GetComponent<Renderer>().sharedMaterial;
         //audioSource = GetComponent<AudioSource>();
     }
@@ -62,6 +68,7 @@ public class DestructibleObjects : MonoBehaviour, IDamageable
         //Vector3 currentAngularVel = rb != null ? rb.angularVelocity : Vector3.zero;
         if (rb != null)
         {
+            wasKinematic = rb.isKinematic;
             if (forPuzzles)
             {
                 rb.linearVelocity = Vector3.zero;
@@ -73,34 +80,56 @@ public class DestructibleObjects : MonoBehaviour, IDamageable
                 Destroy(rb);
             }
         }
-        Vector3 spawnPoition = transform.position;
-        Vector3 explosionCenter = transform.position;
-        if(rend != null)
-        {
-            explosionCenter = rend.bounds.center;
+        Bounds originalBounds = new Bounds(transform.position, Vector3.zero);
+        bool hasBounds = false;
 
-            spawnPoition = rend.bounds.center - (transform.up * rend.bounds.extents.y);
+        if (rends != null && rends.Length > 0)
+        {
+            originalBounds = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++)
+            {
+                originalBounds.Encapsulate(rends[i].bounds);
+            }
+            hasBounds = true;
         }
+        Vector3 spawnPoition = transform.position;
+        Vector3 explosionCenter = hasBounds ? originalBounds.center : transform.position;
         if (col != null) col.enabled = false;
-        if (rend != null) rend.enabled = false;
-        if (destructionClip != null)
+        SetRenderersEnabled(false);
+
+        if (destructionClip != null && audioSource != null)
         {
             audioSource.PlayOneShot(destructionClip);
         }
 
-        GameObject brokenInstance = Instantiate(brokenPrefab, spawnPoition, transform.rotation);
+        GameObject brokenInstance = Instantiate(brokenPrefab, transform.position, transform.rotation);
         brokenInstance.transform.localScale = gameObject.transform.localScale;
+
+        Renderer[] brokenRenderers = brokenInstance.GetComponentsInChildren<Renderer>();
+
+        if (autoAlignCenters && hasBounds && brokenRenderers.Length > 0)
+        {
+            Bounds brokenBounds = brokenRenderers[0].bounds;
+            for (int i = 1; i < brokenRenderers.Length; i++)
+            {
+                brokenBounds.Encapsulate(brokenRenderers[i].bounds);
+            }
+
+            Vector3 centerDifference = originalBounds.center - brokenBounds.center;
+            brokenInstance.transform.position += centerDifference;
+        }
+
+        if (spawnOffset != Vector3.zero)
+        {
+            brokenInstance.transform.position += transform.TransformDirection(spawnOffset);
+        }
+
         if (!thisMaterialIsToon && thisMaterial != null)
         {
-            Renderer[] mats = brokenInstance.transform.GetComponentsInChildren<Renderer>();
-            foreach(Renderer r in mats)
+            foreach (Renderer r in brokenRenderers)
             {
                 r.sharedMaterial = thisMaterial;
             }
-            /**for (int i = 0; i < mats.Length; i++)
-            {
-                mats[i] = thisMaterial;
-            }*/
         }
 
         Rigidbody[] rbs = brokenInstance.GetComponentsInChildren<Rigidbody>();
@@ -121,7 +150,8 @@ public class DestructibleObjects : MonoBehaviour, IDamageable
         while(activeRbs > 0)
         {
             yield return wait;
-            foreach(Rigidbody rb in rbs)
+            //activeRbs = rbs.Length;
+            foreach (Rigidbody rb in rbs)
             {
                 if (rb.IsSleeping())
                 {
@@ -180,7 +210,7 @@ public class DestructibleObjects : MonoBehaviour, IDamageable
 
 
         if (col != null) col.enabled = true;
-        if (rend != null) rend.enabled = true;
+        SetRenderersEnabled(true);
 
         isBroken = false;
     }
@@ -188,4 +218,14 @@ public class DestructibleObjects : MonoBehaviour, IDamageable
     {
         return rb.GetComponent<Renderer>();
     }
+
+    void SetRenderersEnabled(bool state)
+    {
+        if (rends == null) return;
+        foreach (Renderer r in rends)
+        {
+            if (r != null) r.enabled = state;
+        }
+    }
+
 }
