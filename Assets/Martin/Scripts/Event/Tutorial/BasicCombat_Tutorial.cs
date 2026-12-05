@@ -27,8 +27,15 @@ public class BasicCombat_Tutorial : MonoBehaviour, ILevelSpawnSource
     [Header("Camera")]
     [SerializeField] private CameraRequest cameraEvent;
 
-    [Header("UI")]
+    [Header("UI (shared, used if the character has no content of its own)")]
     [SerializeField] private List<PopUpPage> pages = new();
+
+    [Header("UI - Lune")]
+    [SerializeField] private CharacterPopUpContent lune = new();
+
+    [Header("UI - Solis")]
+    [SerializeField] private CharacterPopUpContent solis = new();
+
     private UIPopUp ui;
 
     private Vector3[] closedLocalPositions;
@@ -109,7 +116,7 @@ public class BasicCombat_Tutorial : MonoBehaviour, ILevelSpawnSource
         // This doesn't play the movement or camera event.
         SetDoorsInstant(true);
 
-        Debug.Log( $"[BasicCombat_Tutorial] State restored. Completed: {hasFinished}",this);
+        Debug.Log($"[BasicCombat_Tutorial] State restored. Completed: {hasFinished}", this);
     }
 
     private void SaveEventState()
@@ -153,11 +160,15 @@ public class BasicCombat_Tutorial : MonoBehaviour, ILevelSpawnSource
 
         yield return MoveDoors(false);
 
-        
+        CharacterPopUpContent character = CharacterPopUpContent.ForCurrentCharacter(lune, solis);
+        List<PopUpPage> pagesToShow = CharacterPopUpContent.ResolvePages(character, pages);
+        Log_Data logToAdd = CharacterPopUpContent.ResolveLog(character, logData);
 
-        if (ui != null)
+        if (ui == null) ui = FindAnyObjectByType<UIPopUp>();
+
+        if (ui != null && pagesToShow != null && pagesToShow.Count > 0)
         {
-            ui.ShowPopUp(pages);
+            ui.ShowPopUp(pagesToShow);
 
             while (GameModeManager.Instance != null &&
                    GameModeManager.Instance.CurrentMode == GameMode.UI)
@@ -166,14 +177,10 @@ public class BasicCombat_Tutorial : MonoBehaviour, ILevelSpawnSource
             }
         }
         yield return StartSpawn();
-        if (Log_Manager.Instance.IsDiscoveredLog(logData))
+        if (Log_Manager.Instance != null && logToAdd != null &&
+            !Log_Manager.Instance.IsDiscoveredLog(logToAdd))
         {
-            yield return null;
-        }
-        else
-        {
-
-            Log_Manager.Instance.AddLogToDiscovered(logData);
+            Log_Manager.Instance.AddLogToDiscovered(logToAdd);
         }
 
         SetCutsceneMode(false);
@@ -221,7 +228,7 @@ public class BasicCombat_Tutorial : MonoBehaviour, ILevelSpawnSource
 
                 if (door == null) continue;
 
-                Vector3 targetPosition =closedLocalPositions[i];
+                Vector3 targetPosition = closedLocalPositions[i];
 
                 if (open)
                 {
@@ -230,10 +237,10 @@ public class BasicCombat_Tutorial : MonoBehaviour, ILevelSpawnSource
 
                 Vector3 currentPosition = door.localPosition;
 
-                float newY = Mathf.MoveTowards(currentPosition.y, targetPosition.y, 
+                float newY = Mathf.MoveTowards(currentPosition.y, targetPosition.y,
                     Mathf.Max(0.01f, doorSpeed) * Time.deltaTime);
 
-                door.localPosition = new Vector3( currentPosition.x,newY,
+                door.localPosition = new Vector3(currentPosition.x, newY,
                     currentPosition.z);
 
                 // Check if this door is still moving.
@@ -278,7 +285,7 @@ public class BasicCombat_Tutorial : MonoBehaviour, ILevelSpawnSource
 
         for (int i = 0; i < spawnEntries.Count; i++)
         {
-           yield return StartCoroutine(SpawnEnemy(i));
+            yield return StartCoroutine(SpawnEnemy(i));
         }
 
         yield break;
@@ -365,7 +372,7 @@ public class BasicCombat_Tutorial : MonoBehaviour, ILevelSpawnSource
     {
         if (GameModeManager.Instance != null)
         {
-            GameModeManager.Instance.SetMode(cutscene? GameMode.Cutscene : GameMode.Gameplay);
+            GameModeManager.Instance.SetMode(cutscene ? GameMode.Cutscene : GameMode.Gameplay);
         }
 
         if (playerControl != null)
