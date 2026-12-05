@@ -34096,10 +34096,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 595493777}
     m_Modifications:
-    - target: {fileID: 1179017612264201663, guid: 7feea1327e1b46f4f971e247bc702312, type: 3}
-      propertyPath: m_StaticEditorFlags
-      value: 16
-      objectReference: {fileID: 0}
     - target: {fileID: 1810458982193808558, guid: 823b04dbc3c5e3a46afd1eed52460ee5, type: 3}
       propertyPath: m_Lightmapping
       value: 1
@@ -34155,6 +34151,10 @@ PrefabInstance:
     - target: {fileID: 6871630004160705993, guid: 823b04dbc3c5e3a46afd1eed52460ee5, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 142.388
+      objectReference: {fileID: 0}
+    - target: {fileID: 1179017612264201663, guid: 7feea1327e1b46f4f971e247bc702312, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 16
       objectReference: {fileID: 0}
     - target: {fileID: 1152337423687265836, guid: 3791336980359af4480dad44fe20382b, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -85176,10 +85176,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 595493777}
     m_Modifications:
-    - target: {fileID: 1179017612264201663, guid: 7feea1327e1b46f4f971e247bc702312, type: 3}
-      propertyPath: m_StaticEditorFlags
-      value: 16
-      objectReference: {fileID: 0}
     - target: {fileID: 1810458982193808558, guid: 823b04dbc3c5e3a46afd1eed52460ee5, type: 3}
       propertyPath: m_Lightmapping
       value: 1
@@ -85235,6 +85231,10 @@ PrefabInstance:
     - target: {fileID: 6871630004160705993, guid: 823b04dbc3c5e3a46afd1eed52460ee5, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 118.148
+      objectReference: {fileID: 0}
+    - target: {fileID: 1179017612264201663, guid: 7feea1327e1b46f4f971e247bc702312, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 16
       objectReference: {fileID: 0}
     - target: {fileID: 1152337423687265836, guid: 3791336980359af4480dad44fe20382b, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -167605,7 +167605,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1435440960}
   - component: {fileID: 1435440962}
-  - component: {fileID: 1435440961}
   m_Layer: 0
   m_Name: Ambush_Spawn_Cam
   m_TagString: Untagged
@@ -167628,20 +167627,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1688316367}
   m_LocalEulerAnglesHint: {x: 25, y: 90, z: 0}
---- !u!114 &1435440961
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1435440959}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 31d00c6ecbcfd834eb34d1358636c093, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CameraID
-  id: 0
-  cameraReference: {fileID: 1435440962}
 --- !u!114 &1435440962
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -167656,7 +167641,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineCamera
   Priority:
     Enabled: 1
-    m_Value: -2
+    m_Value: -100
   OutputChannel: 1
   StandbyUpdate: 2
   m_StreamingVersion: 20241001
