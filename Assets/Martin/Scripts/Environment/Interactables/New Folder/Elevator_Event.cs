@@ -1,4 +1,5 @@
 using System.Collections;
+using Unity.Cinemachine;
 using UnityEngine;
 
 public class Elevator_Event : MonoBehaviour
@@ -22,6 +23,18 @@ public class Elevator_Event : MonoBehaviour
 
     [Tooltip("Seconds after arriving before the trigger can activate the elevator again.")]
     [SerializeField] private float reactivationCooldown = 0.5f;
+
+    [Header("Audio (opcional)")]
+    [SerializeField] private AudioSource audioSource;   // necesario para el loop
+    [SerializeField] private AudioClip startClip;
+    [SerializeField] private AudioClip moveLoopClip;
+    [SerializeField] private AudioClip stopClip;
+
+    [Header("Sacudida y vibración (opcional)")]
+    [SerializeField] private CinemachineImpulseSource impulseSource;
+    [SerializeField] private float startShake = 0.2f;
+    [SerializeField] private float stopShake = 0.4f;
+    [SerializeField] private bool gamepadRumble = true;
 
     private float upperY;
     private float lowerY;
@@ -143,6 +156,15 @@ public class Elevator_Event : MonoBehaviour
 
         SaveElevatorState();
 
+        // Arranque (solo si no venía moviéndose ya)
+        if (!IsMoving)
+        {
+            PuzzleFeedback.Play(startClip, plattform.position, audioSource);
+            PuzzleFeedback.Shake(impulseSource, startShake);
+            if (gamepadRumble) PuzzleFeedback.Rumble(0.3f, 0.1f, 0.25f);
+            PuzzleFeedback.StartLoop(audioSource, moveLoopClip);
+        }
+
         moveRoutine = StartCoroutine(MovePlatformTo(targetY));
     }
 
@@ -160,6 +182,12 @@ public class Elevator_Event : MonoBehaviour
         }
 
         SetPlatformY(targetY);
+
+        // Llegada: cortar el loop, golpe y sacudida
+        PuzzleFeedback.StopLoop(audioSource, moveLoopClip);
+        PuzzleFeedback.Play(stopClip, plattform.position, audioSource);
+        PuzzleFeedback.Shake(impulseSource, stopShake);
+        if (gamepadRumble) PuzzleFeedback.Rumble(0.6f, 0.3f, 0.2f);
 
         moveRoutine = null;
         nextAllowedActivation = Time.time + reactivationCooldown;

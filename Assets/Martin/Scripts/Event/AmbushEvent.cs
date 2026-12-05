@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Unity.Cinemachine;
 
 public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
 {
@@ -45,6 +46,24 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
     [SerializeField] private float posY = 4f;
     [SerializeField] private float doorSpeed = 2f;
 
+    [Header("Audio de puertas")]
+    [Tooltip("Suena en cada puerta al empezar a cerrarse.")]
+    [SerializeField] private AudioClip doorCloseClip;
+    [Tooltip("Suena en cada puerta al empezar a abrirse.")]
+    [SerializeField] private AudioClip doorOpenClip;
+    [Tooltip("Loop mientras se mueve. Solo suena si la puerta tiene un AudioSource.")]
+    [SerializeField] private AudioClip doorMoveLoopClip;
+    [Tooltip("Golpe al llegar a su posición.")]
+    [SerializeField] private AudioClip doorStopClip;
+    [SerializeField] private CinemachineImpulseSource doorImpulse;
+    [SerializeField] private float doorCloseShake = 0.6f;
+    [SerializeField] private float doorOpenShake = 0.25f;
+
+    [Header("Música de tensión")]
+    [Tooltip("Suena desde que se cierran las puertas hasta vencer al último enemigo. " +
+             "Al terminar vuelve la música de la zona.")]
+    [SerializeField] private Soundtrack ambushTrack;
+
     [Header("Reward")]
     [SerializeField] private bool hasReward;
     [SerializeField] private GameObject reward;
@@ -64,6 +83,7 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
     private readonly List<GameObject> enemies = new();
 
     private PlayerControl playerControl;
+    private bool ambushMusicPlaying;
 
     public bool HasStarted => hasStarted;
     public bool HasFinished => hasFinished;
@@ -265,6 +285,8 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
 
         PlayCamera(cameraShowSpawn);
 
+        StartAmbushMusic();
+
         // STEP 2: Close all doors ("isClosed" doors are already closed).
         yield return MoveDoors(false, includeLockedDoors: true);
 
@@ -291,6 +313,8 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
         }
 
         Debug.Log("[AmbushEvent] All enemies defeated.");
+
+        EndAmbushMusic();
 
         // Encuentro completado: sus kills dejan de revertirse.
         LevelObjectiveManager.Instance?.CommitEncounter(LevelObjectiveManager.PathOf(transform));
@@ -395,7 +419,26 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
     {
         if (doors == null || closedLocalPositions == null) yield break;
 
-        bool moving = true;
+        // Qué puertas se van a mover de verdad (las que ya están en su sitio no suenan).
+        bool[] doorMoving = new bool[doors.Length];
+        bool anyMoving = false;
+
+        for (int i = 0; i < doors.Length; i++)
+        {
+            Transform door = doors[i].transform;
+            if (door == null) continue;
+
+            float targetY = GetTargetY(i, open, includeLockedDoors);
+            if (Mathf.Abs(door.localPosition.y - targetY) <= 0.001f) continue;
+
+            doorMoving[i] = true;
+            anyMoving = true;
+
+            PuzzleFeedback.Play(open ? doorOpenClip : doorCloseClip, door.position);
+            PuzzleFeedback.StartLoop(GetDoorSource(door), doorMoveLoopClip);
+        }
+
+        bool moving = anyMoving;
 
         while (moving)
         {
@@ -419,13 +462,58 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
                 {
                     moving = true;
                 }
+                else if (doorMoving[i])
+                {
+                    // Esta puerta acaba de llegar.
+                    doorMoving[i] = false;
+                    PuzzleFeedback.StopLoop(GetDoorSource(door), doorMoveLoopClip);
+                    PuzzleFeedback.Play(doorStopClip, door.position);
+                }
             }
 
             yield return null;
         }
 
+        if (anyMoving)
+            PuzzleFeedback.Shake(doorImpulse, open ? doorOpenShake : doorCloseShake);
+
         // Ensure doors reach their exact destinations.
         SetDoorsInstant(open, includeLockedDoors);
+    }
+
+    private static AudioSource GetDoorSource(Transform door)
+    {
+        return door != null ? door.GetComponentInChildren<AudioSource>() : null;
+    }
+
+    private void StopAllDoorLoops()
+    {
+        if (doors == null) return;
+
+        foreach (Door d in doors)
+            PuzzleFeedback.StopLoop(GetDoorSource(d.transform), doorMoveLoopClip);
+    }
+
+    // =========================
+    // MÚSICA DE TENSIÓN
+    // =========================
+
+    // Usa el canal de música de jefe: entra con crossfade y al terminar
+    // vuelve sola la música de la zona.
+    private void StartAmbushMusic()
+    {
+        if (ambushTrack == null || !Soundtrack_Manager.IsAvailable) return;
+
+        Soundtrack_Manager.Instance.StartBossMusic(ambushTrack);
+        ambushMusicPlaying = true;
+    }
+
+    private void EndAmbushMusic()
+    {
+        if (!ambushMusicPlaying) return;
+
+        ambushMusicPlaying = false;
+        if (Soundtrack_Manager.IsAvailable) Soundtrack_Manager.Instance.EndBossMusic();
     }
 
     private void SetDoorsInstant(bool open, bool includeLockedDoors)
@@ -583,6 +671,9 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
 
         // Stop ongoing movement and combat sequence.
         StopAllCoroutines();
+
+        StopAllDoorLoops();
+        EndAmbushMusic();
 
         // The spawn camera waits to be released; if the sequence was
         // stopped mid-spawn, release it here so it doesn't stay stuck.
