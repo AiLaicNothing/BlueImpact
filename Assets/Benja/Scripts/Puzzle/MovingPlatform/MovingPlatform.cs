@@ -110,17 +110,11 @@ public class MovingPlatform : MonoBehaviour
         if (isMoving)
         {
             PuzzleFeedback.Play(startClip, transform.position, audioSource);
-            if (audioSource != null && moveLoopClip != null)
-            {
-                audioSource.clip = moveLoopClip;
-                audioSource.loop = true;
-                audioSource.Play();
-            }
+            PuzzleFeedback.StartLoop(audioSource, moveLoopClip);
         }
         else
         {
-            if (audioSource != null && moveLoopClip != null && audioSource.clip == moveLoopClip)
-                audioSource.Stop();
+            PuzzleFeedback.StopLoop(audioSource, moveLoopClip);
             PuzzleFeedback.Play(stopClip, transform.position, audioSource);
         }
     }

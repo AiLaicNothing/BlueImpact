@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -48,8 +49,20 @@ public class ItemRequirementEvent : MonoBehaviour, IInteractable
     [SerializeField] private float vfxLifetime = 2f;
     [SerializeField] private float punchScale = 1.3f;
     [SerializeField] private float punchDuration = 0.25f;
-    [SerializeField] private AudioSource audioSource;
-    [SerializeField] private AudioClip unlockSfx;
+    [SerializeField] private AudioSource audioSource;   // vacío = Audio_Manager en 3D
+    [SerializeField] private AudioClip unlockSfx;       // por cada candado que se abre
+
+    [Header("Feedback compartido (sacudida, vibración y avisos)")]
+    [SerializeField] private CinemachineImpulseSource impulseSource;
+    [SerializeField] private float unlockShake = 0.25f;
+    [Tooltip("Sonido al abrir el ÚLTIMO candado. Déjalo vacío si el evento abre un Door_Event/PuzzleDoor: la puerta ya suena sola.")]
+    [SerializeField] private AudioClip completedSfx;
+    [SerializeField] private float completedShake = 0f;
+    [SerializeField] private bool gamepadRumble = true;
+    [SerializeField] private bool showToasts = true;
+    [Tooltip("Aviso cuando se abren algunos candados. {0} = abiertos, {1} = total.")]
+    [SerializeField] private string partialMessage = "Candados {0}/{1}";
+    [SerializeField] private string completedMessage = "";
 
     [Header("Sequence (seconds)")]
     [Tooltip("Espera desde que entra la camara hasta que se abre el primer candado.")]
@@ -344,12 +357,19 @@ public class ItemRequirementEvent : MonoBehaviour, IInteractable
         {
             yield return new WaitForSeconds(pauseBeforeEvent);
 
+            PuzzleFeedback.Play(completedSfx, transform.position, audioSource);
+            PuzzleFeedback.Shake(impulseSource, completedShake);
+            if (showToasts) PuzzleFeedback.Toast(completedMessage);
+
             DoEvent();
 
             if (useCamera) yield return new WaitForSeconds(holdCameraAfterEvent);
         }
         else
         {
+            if (showToasts && locks.Count > 1)
+                PuzzleFeedback.Toast(string.Format(partialMessage, UnlockedCount(), locks.Count));
+
             yield return new WaitForSeconds(pauseAfterPartial);
         }
 
@@ -420,10 +440,9 @@ public class ItemRequirementEvent : MonoBehaviour, IInteractable
             Destroy(vfx, vfxLifetime);
         }
 
-        if (audioSource != null && unlockSfx != null)
-        {
-            audioSource.PlayOneShot(unlockSfx);
-        }
+        PuzzleFeedback.Play(unlockSfx, GetLockPosition(l), audioSource);
+        PuzzleFeedback.Shake(impulseSource, unlockShake);
+        if (gamepadRumble) PuzzleFeedback.Rumble(0.5f, 0.25f, 0.15f);
     }
 
     private IEnumerator UnlockVisualRoutine(ItemLock l)

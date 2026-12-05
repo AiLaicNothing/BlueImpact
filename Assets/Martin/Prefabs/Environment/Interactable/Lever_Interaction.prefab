@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 650543472164535577}
   - component: {fileID: 9049769082154820896}
   - component: {fileID: 5267063401928392274}
+  - component: {fileID: 6539839866786282595}
   m_Layer: 14
   m_Name: Lever_Interaction
   m_TagString: Untagged
@@ -71,6 +72,116 @@ MonoBehaviour:
   events: []
   interactionText: 
   oneTimeEvent: 0
+  pivot: {fileID: 7902123555310227618}
+  offRotation: {x: -133.281, y: 0, z: 0}
+  onRotation: {x: 0, y: 0, z: 0}
+  pullDuration: 0.45
+  audioSource: {fileID: 6539839866786282595}
+  pullClip: {fileID: 8300000, guid: b387c156df6b5154190e99f1c8bdab65, type: 3}
+  clunkClip: {fileID: 8300000, guid: 11427b11a41bf4c4ba19d26b6fefda8a, type: 3}
+  impulseSource: {fileID: 5308192568715118060}
+  clunkShake: 0.3
+  gamepadRumble: 1
+  activatedMessage: 
+  statusLight: {fileID: 3230189245194899600}
+  statusLightIntensity: 2
+--- !u!82 &6539839866786282595
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2154744357873097216}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: -3118639272202228583, guid: cabe997dde1c4294ebc81b6f96928f1f, type: 2}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 1
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1001 &1516414992774575665
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -224,6 +335,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Palanca (1)
       objectReference: {fileID: 0}
+    - target: {fileID: 9215890382990747638, guid: 996c7a0cdb5ffd54aa018f423b9f1d1e, type: 3}
+      propertyPath: m_Shadows.m_Type
+      value: 2
+      objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 5771641447313117944, guid: 996c7a0cdb5ffd54aa018f423b9f1d1e, type: 3}
     - {fileID: 6070954611776404359, guid: 996c7a0cdb5ffd54aa018f423b9f1d1e, type: 3}
@@ -234,5 +349,26 @@ PrefabInstance:
 --- !u!4 &1544893762235520407 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5063747791826248433, guid: 996c7a0cdb5ffd54aa018f423b9f1d1e, type: 3}
+  m_PrefabInstance: {fileID: 5996150896310564710}
+  m_PrefabAsset: {fileID: 0}
+--- !u!108 &3230189245194899600 stripped
+Light:
+  m_CorrespondingSourceObject: {fileID: 9215890382990747638, guid: 996c7a0cdb5ffd54aa018f423b9f1d1e, type: 3}
+  m_PrefabInstance: {fileID: 5996150896310564710}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &5308192568715118060 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1917660965019136650, guid: 996c7a0cdb5ffd54aa018f423b9f1d1e, type: 3}
+  m_PrefabInstance: {fileID: 5996150896310564710}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 180ecf9b41d478f468eb3e9083753217, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineImpulseSource
+--- !u!4 &7902123555310227618 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4512431975280699332, guid: 996c7a0cdb5ffd54aa018f423b9f1d1e, type: 3}
   m_PrefabInstance: {fileID: 5996150896310564710}
   m_PrefabAsset: {fileID: 0}

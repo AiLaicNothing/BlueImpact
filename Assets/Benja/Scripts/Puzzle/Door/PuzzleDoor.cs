@@ -109,21 +109,8 @@ public class PuzzleDoor : PuzzleBase
         _moveRoutine = null;
     }
 
-    private void StartMoveLoop()
-    {
-        if (audioSource == null || moveLoopClip == null) return;
-
-        audioSource.clip = moveLoopClip;
-        audioSource.loop = true;
-        audioSource.Play();
-    }
-
-    private void StopMoveLoop()
-    {
-        if (audioSource == null || moveLoopClip == null) return;
-        if (audioSource.clip == moveLoopClip) audioSource.Stop();
-        audioSource.loop = false;
-    }
+    private void StartMoveLoop() => PuzzleFeedback.StartLoop(audioSource, moveLoopClip);
+    private void StopMoveLoop() => PuzzleFeedback.StopLoop(audioSource, moveLoopClip);
 
     public void RestoreState(bool open)
     {

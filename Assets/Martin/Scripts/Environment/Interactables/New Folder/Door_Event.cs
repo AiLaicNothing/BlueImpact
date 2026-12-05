@@ -1,3 +1,4 @@
+using Unity.Cinemachine;
 using UnityEngine;
 
 //This door event can close and open it move in base of pos variables
@@ -22,6 +23,22 @@ public class Door_Event : MonoBehaviour
     [Header("Animation")]
     [SerializeField] private string anim;
     private Animator _animator;
+
+    [Header("Audio (opcional)")]
+    [SerializeField] private AudioSource audioSource;   // necesario para el loop
+    [SerializeField] private AudioClip openClip;        // al empezar a abrir
+    [SerializeField] private AudioClip closeClip;       // al empezar a cerrar
+    [SerializeField] private AudioClip moveLoopClip;    // arrastre mientras se mueve
+    [SerializeField] private AudioClip stopClip;        // golpe al llegar
+    [Tooltip("Solo modo Animation: segundos hasta el golpe final (0 = sin golpe).")]
+    [SerializeField] private float animationStopDelay = 0f;
+
+    [Header("Sacudida, vibración y polvo (opcional)")]
+    [SerializeField] private CinemachineImpulseSource impulseSource;
+    [SerializeField] private float startShake = 0.3f;
+    [SerializeField] private float stopShake = 0.6f;
+    [SerializeField] private bool gamepadRumble = true;
+    [SerializeField] private ParticleSystem dustParticles;
 
     private Vector3 closedPosition;
     private Vector3 openPosition;
@@ -129,6 +146,17 @@ public class Door_Event : MonoBehaviour
         SetDoorState(false);
     }
 
+    // Para "On Restore Completed" (al cargar partida): coloca la puerta sin moverla ni hacer ruido
+    public void GoUpInstant() => SetInstant(true);
+    public void GoDownInstant() => SetInstant(false);
+
+    private void SetInstant(bool up)
+    {
+        isUp = up;
+        SetDoorInstant();
+        if (Event_Manager.Instance != null && eventData != null) SaveEventState();
+    }
+
     public void CompleteEvent()
     {
         if (isComplete) return;
@@ -144,6 +172,8 @@ public class Door_Event : MonoBehaviour
 
         isUp = up;
 
+        PlayStartFeedback(up);
+
         if (animType == Type.Transform)
         {
             isMoving = true;
@@ -151,6 +181,8 @@ public class Door_Event : MonoBehaviour
         else
         {
             PlayAnim();
+            if (animationStopDelay > 0f) Invoke(nameof(PlayStopFeedback), animationStopDelay);
+            else StopMoveLoop();
         }
 
         SaveEventState();
@@ -165,8 +197,32 @@ public class Door_Event : MonoBehaviour
         if (_transform.localPosition == targetPosition)
         {
             isMoving = false;
+            PlayStopFeedback();
         }
     }
+
+    // ---------- FEEDBACK ----------
+
+    private void PlayStartFeedback(bool opening)
+    {
+        PuzzleFeedback.Play(opening ? openClip : closeClip, _transform.position, audioSource);
+        PuzzleFeedback.Shake(impulseSource, startShake);
+        if (gamepadRumble) PuzzleFeedback.Rumble(0.3f, 0.1f, 0.6f);
+        if (dustParticles != null) dustParticles.Play();
+
+        PuzzleFeedback.StartLoop(audioSource, moveLoopClip);
+    }
+
+    private void PlayStopFeedback()
+    {
+        StopMoveLoop();
+        PuzzleFeedback.Play(stopClip, _transform.position, audioSource);
+        PuzzleFeedback.Shake(impulseSource, stopShake);
+        if (gamepadRumble) PuzzleFeedback.Rumble(0.7f, 0.4f, 0.2f);
+        if (dustParticles != null) dustParticles.Play();
+    }
+
+    private void StopMoveLoop() => PuzzleFeedback.StopLoop(audioSource, moveLoopClip);
 
     private void PlayAnim()
     {
@@ -182,6 +238,7 @@ public class Door_Event : MonoBehaviour
     private void SetDoorInstant()
     {
         isMoving = false;
+        StopMoveLoop();
 
         if (animType == Type.Transform)
         {
