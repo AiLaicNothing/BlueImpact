@@ -11,7 +11,8 @@ GameObject:
   - component: {fileID: 9119509039834141873}
   - component: {fileID: 221609898314531856}
   - component: {fileID: 4989763510967223795}
-  m_Layer: 12
+  - component: {fileID: 6186898274858383190}
+  m_Layer: 8
   m_Name: Mushroom.009
   m_TagString: Obstacle
   m_Icon: {fileID: 0}
@@ -90,3 +91,24 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &6186898274858383190
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9128249508279769420}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a14a8029783b24345a3eee6e4e4e3799, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DestructibleObjects
+  brokenPrefab: {fileID: 8690058856165042500, guid: ed15f1ca9a856474eb61bf02f50e15d9, type: 3}
+  destructionClip: {fileID: 0}
+  explosiveForce: 250
+  explosiveRadius: 2
+  pieceFadeSpeed: 0.25
+  pieceDestroyDelay: 2
+  pieceSleepCheckDelay: 0.1
+  thisMaterialIsToon: 1
+  forPuzzles: 0
