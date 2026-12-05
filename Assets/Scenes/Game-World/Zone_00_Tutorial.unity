@@ -46082,6 +46082,10 @@ PrefabInstance:
       propertyPath: model
       value: 
       objectReference: {fileID: 654937665}
+    - target: {fileID: 6378617824483586558, guid: 36765d1cc72e0134b868ae4015dfc74a, type: 3}
+      propertyPath: upgradePointsReward
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -67745,6 +67749,14 @@ MonoBehaviour:
   doorsAreLevelExit: 0
   posY: 5
   doorSpeed: 4.5
+  doorCloseClip: {fileID: 0}
+  doorOpenClip: {fileID: 0}
+  doorMoveLoopClip: {fileID: 0}
+  doorStopClip: {fileID: 0}
+  doorImpulse: {fileID: 0}
+  doorCloseShake: 0.6
+  doorOpenShake: 0.25
+  ambushTrack: {fileID: 0}
   hasReward: 0
   reward: {fileID: 0}
   rewardShowDuration: 2
@@ -70825,6 +70837,7 @@ MonoBehaviour:
     mutePlayerAudio: 1
   failCooldownDuration: 3
   feedbackPoint: {fileID: 0}
+  progressAtPlayer: 1
   progressClip: {fileID: 8300000, guid: d826a3c6068f43047834d15c808d857a, type: 3}
   solvedClip: {fileID: 8300000, guid: 3beac2e030e57fc469eb159d8d662333, type: 3}
   failClip: {fileID: 8300000, guid: 4a098c43f9fab704f9094d6773c65403, type: 3}
@@ -175606,6 +175619,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PickupPersistence
   pickupData: {fileID: 11400000, guid: 586ce12e800371743b0ce204e334dd78, type: 2}
+  visual: {fileID: 0}
+  fadeDuration: 0.6
+  riseHeight: 0.4
+  spinSpeed: 360
 --- !u!95 &2982034989053710070
 Animator:
   serializedVersion: 7
