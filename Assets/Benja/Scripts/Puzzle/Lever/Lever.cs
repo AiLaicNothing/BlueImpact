@@ -154,20 +154,7 @@ public class Lever : MonoBehaviour, IInteractable, IActivator
 
     private IEnumerator RotateRoutine(Vector3 targetEuler, float duration, bool accelerate)
     {
-        Quaternion from = pivot.localRotation;
-        Quaternion to = Quaternion.Euler(targetEuler);
-
-        float t = 0f;
-        while (t < duration)
-        {
-            t += Time.deltaTime;
-            float k = Mathf.Clamp01(t / duration);
-            k = accelerate ? k * k : Mathf.SmoothStep(0f, 1f, k);
-            pivot.localRotation = Quaternion.Slerp(from, to, k);
-            yield return null;
-        }
-
-        pivot.localRotation = to;
+        yield return PuzzleFeedback.RotatePivot(pivot, Quaternion.Euler(targetEuler), duration, accelerate);
         _rotateRoutine = null;
     }
 

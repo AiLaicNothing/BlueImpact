@@ -39,8 +39,10 @@ public class PuzzleReceiver : MonoBehaviour
     [SerializeField] private float failCooldownDuration = 3f;
 
     [Header("Feedback del resultado (sirve para palancas y placas)")]
-    [Tooltip("Desde donde suenan los sonidos. Vacío = este objeto.")]
+    [Tooltip("Desde donde suena 'resuelto'. Vacío = junto al jugador.")]
     [SerializeField] private Transform feedbackPoint;
+    [Tooltip("Progreso y error suenan junto al jugador (útil si las palancas están separadas y el receiver lejos).")]
+    [SerializeField] private bool progressAtPlayer = true;
     [SerializeField] private AudioClip progressClip;   // una parte correcta (engranaje)
     [SerializeField] private AudioClip solvedClip;     // mecanismo activado
     [SerializeField] private AudioClip failClip;       // combinación incorrecta
@@ -298,15 +300,26 @@ public class PuzzleReceiver : MonoBehaviour
 
     // ── FEEDBACK ──────────────────────────────────────────────────────────
 
+    private Vector3 GetPlayerPosition()
+    {
+        var spawn = PlayerSpawn_Manager.Instance;
+        if (spawn != null && spawn.CurrentPlayerControl != null)
+            return spawn.CurrentPlayerControl.transform.position;
+        if (Camera.main != null) return Camera.main.transform.position;
+        return transform.position;
+    }
+
     private void PlayResultFeedback(PuzzleResult result)
     {
-        Vector3 pos = feedbackPoint != null ? feedbackPoint.position : transform.position;
+        Vector3 playerPos = GetPlayerPosition();
+        Vector3 solvedPos = feedbackPoint != null ? feedbackPoint.position : playerPos;
+        Vector3 pos = progressAtPlayer ? playerPos : solvedPos;
 
         switch (result)
         {
             case PuzzleResult.Solved:
                 _lastProgress = 0;
-                PuzzleFeedback.Play(solvedClip, pos);
+                PuzzleFeedback.Play(solvedClip, solvedPos);
                 PuzzleFeedback.Shake(impulseSource, solvedShake);
                 if (gamepadRumble) PuzzleFeedback.Rumble(0.8f, 0.6f, 0.4f);
                 if (showToasts) PuzzleFeedback.Toast(solvedMessage);
