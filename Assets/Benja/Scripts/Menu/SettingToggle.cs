@@ -9,6 +9,9 @@ public class SettingToggle : MonoBehaviour
 
     private System.Action<bool> onValueChanged;
 
+    // Para el cursor del mando: A en cualquier parte de la fila cambia el toggle.
+    public Toggle Toggle => toggle;
+
     private void Awake()
     {
         if (toggle != null)

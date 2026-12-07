@@ -22,6 +22,9 @@ public class Audio_Manager : MonoBehaviour
     [SerializeField] private AudioMixerGroup sfxGroup;
     [SerializeField] private AudioMixerGroup ambientGroup;
 
+    // Para fuentes propias (sonidos de UI) que deben respetar el volumen de SFX.
+    public AudioMixerGroup SFXGroup => sfxGroup;
+
     [SerializeField] private AudioSource musicSource;
     [SerializeField] private int sfxPoolSize = 16;
 

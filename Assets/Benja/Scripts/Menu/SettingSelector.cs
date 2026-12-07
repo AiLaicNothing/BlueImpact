@@ -2,14 +2,13 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
 /// Selector con flechas:  ◀  1920x1080  ▶
 /// Pensado para mando: sin listas desplegables.
 /// - Ratón / cursor del mando: clic en las flechas.
-/// - Mando: con el cursor encima de la fila, D-pad o stick izquierda/derecha.
+/// - Mando: con el cursor encima de la fila, D-pad izquierda/derecha (lo maneja GamepadCursor).
 /// - Navegación por EventSystem: izquierda/derecha cuando está seleccionado.
 /// </summary>
 public class SettingSelector : Selectable, IPointerEnterHandler, IPointerExitHandler
@@ -23,17 +22,12 @@ public class SettingSelector : Selectable, IPointerEnterHandler, IPointerExitHan
     [Header("Opciones")]
     [Tooltip("Al llegar al final vuelve al principio.")]
     [SerializeField] private bool wrapAround = false;
-    [Tooltip("Tiempo entre cambios al mantener la dirección del mando.")]
-    [SerializeField] private float repeatDelay = 0.35f;
-    [SerializeField] private float stickThreshold = 0.6f;
 
     private readonly List<string> options = new();
     private int index;
     private System.Action<int> onValueChanged;
 
     private bool hovered;
-    private float nextRepeatTime;
-    private int heldDirection;
 
     public int Index => index;
 
@@ -78,6 +72,9 @@ public class SettingSelector : Selectable, IPointerEnterHandler, IPointerExitHan
         index = newIndex;
         RefreshVisuals();
         onValueChanged?.Invoke(index);
+
+        // Sonido opcional (si la fila tiene UIButtonSound).
+        if (TryGetComponent(out UIButtonSound sound)) sound.PlayClick();
     }
 
     private void RefreshVisuals()
@@ -90,7 +87,8 @@ public class SettingSelector : Selectable, IPointerEnterHandler, IPointerExitHan
         if (nextButton != null) nextButton.interactable = options.Count > 1 && (wrapAround || index < options.Count - 1);
     }
 
-    // ---------- MANDO (cursor encima) ----------
+    // ---------- MANDO ----------
+    // El D-pad con el cursor encima lo maneja GamepadCursor (llama a Previous/Next).
 
     public override void OnPointerEnter(PointerEventData eventData)
     {
@@ -102,43 +100,12 @@ public class SettingSelector : Selectable, IPointerEnterHandler, IPointerExitHan
     {
         base.OnPointerExit(eventData);
         hovered = false;
-        heldDirection = 0;
     }
 
     protected override void OnDisable()
     {
         base.OnDisable();
         hovered = false;
-        heldDirection = 0;
-    }
-
-    private void Update()
-    {
-        if (!hovered || !IsInteractable()) return;
-
-        Gamepad pad = Gamepad.current;
-        if (pad == null) return;
-
-        int direction = 0;
-        if (pad.dpad.left.isPressed) direction = -1;
-        else if (pad.dpad.right.isPressed) direction = 1;
-        // Solo el stick izquierdo: el derecho suele mover el cursor del mando.
-        else if (pad.leftStick.x.ReadValue() < -stickThreshold) direction = -1;
-        else if (pad.leftStick.x.ReadValue() > stickThreshold) direction = 1;
-
-        if (direction == 0)
-        {
-            heldDirection = 0;
-            return;
-        }
-
-        // unscaledTime: funciona aunque el juego esté en pausa (timeScale 0).
-        if (direction != heldDirection || Time.unscaledTime >= nextRepeatTime)
-        {
-            Step(direction);
-            nextRepeatTime = Time.unscaledTime + (direction != heldDirection ? repeatDelay * 1.5f : repeatDelay);
-            heldDirection = direction;
-        }
     }
 
     // ---------- NAVEGACIÓN POR EVENTSYSTEM ----------

@@ -76,10 +76,35 @@ public class InputRebindingManager : MonoBehaviour
             return (false, null);
         }
 
+        if (bindingIndex < 0 || bindingIndex >= action.bindings.Count)
+        {
+            Debug.LogError($"Binding {bindingIndex} fuera de rango en {actionName}");
+            return (false, null);
+        }
+
+        // Guardar el override anterior para poder volver a él si hay conflicto
+        // (antes se volvía al default, perdiendo la tecla que el jugador ya había elegido).
+        string previousOverride = action.bindings[bindingIndex].overridePath;
+
         action.Disable();
 
         var rebind = action.PerformInteractiveRebinding(bindingIndex)
-            .WithCancelingThrough("<Keyboard>/escape");
+            .WithCancelingThrough("<Keyboard>/escape")
+            // Movimiento del ratón no cuenta como "tecla".
+            .WithControlsExcluding("<Mouse>/position")
+            .WithControlsExcluding("<Mouse>/delta")
+            .WithControlsExcluding("<Pointer>/position")
+            .WithControlsExcluding("<Pointer>/delta");
+
+        // Un binding de mando solo acepta botones de mando, y uno de teclado/mouse solo teclado/mouse.
+        string originalPath = action.bindings[bindingIndex].path ?? "";
+        if (IsGamepadPath(originalPath))
+            rebind.WithControlsHavingToMatchPath("<Gamepad>");
+        else
+        {
+            rebind.WithControlsExcluding("<Gamepad>");
+            rebind.WithControlsExcluding("<Joystick>");
+        }
 
         bool success = false;
         string conflictMessage = null;
@@ -94,8 +119,11 @@ public class InputRebindingManager : MonoBehaviour
 
             if (conflict != null)
             {
-                // Revertir el binding recién asignado
-                action.RemoveBindingOverride(bindingIndex);
+                // Volver a lo que tenía antes (no al default).
+                if (string.IsNullOrEmpty(previousOverride))
+                    action.RemoveBindingOverride(bindingIndex);
+                else
+                    action.ApplyBindingOverride(bindingIndex, previousOverride);
                 conflictMessage = conflict;
                 success = false;
                 Debug.LogWarning($"⚠️ Conflicto: '{newPath}' ya está asignado a '{conflict}'");
@@ -136,32 +164,62 @@ public class InputRebindingManager : MonoBehaviour
     {
         if (string.IsNullOrEmpty(newPath)) return null;
 
-        foreach (var map in inputActions.actionMaps)
+        var currentAction = inputActions.FindAction(currentActionName);
+        if (currentAction == null) return null;
+
+        // Solo dentro del mismo mapa (Player). El mapa UI usa WASD/flechas para navegar
+        // menús y no debe bloquear las teclas de juego.
+        var map = currentAction.actionMap;
+
+        foreach (var otherAction in map.actions)
         {
-            foreach (var otherAction in map.actions)
+            for (int i = 0; i < otherAction.bindings.Count; i++)
             {
-                string fullName = $"{map.name}/{otherAction.name}";
+                var b = otherAction.bindings[i];
 
-                for (int i = 0; i < otherAction.bindings.Count; i++)
+                // Saltar el binding que estamos modificando
+                if (otherAction == currentAction && i == currentBindingIndex)
+                    continue;
+
+                // El "contenedor" de un composite (ej. WASD) no tiene tecla propia;
+                // sus partes (Up/Down/Left/Right) SÍ se revisan, así "A" no puede
+                // ser Izquierda y Derecha a la vez.
+                if (b.isComposite)
+                    continue;
+
+                if (string.Equals(b.effectivePath, newPath, System.StringComparison.OrdinalIgnoreCase))
                 {
-                    // Saltar el binding que estamos modificando
-                    if (fullName == currentActionName && i == currentBindingIndex)
-                        continue;
-
-                    // Saltar composite parts que son parte del mismo composite
-                    if (otherAction.bindings[i].isPartOfComposite)
-                        continue;
-
-                    string existingPath = otherAction.bindings[i].effectivePath;
-                    if (string.Equals(existingPath, newPath, System.StringComparison.OrdinalIgnoreCase))
-                    {
-                        return $"{map.name}/{otherAction.name}";
-                    }
+                    // Nombre legible para el aviso "En uso: ...".
+                    string shown = b.isPartOfComposite && PartNames.TryGetValue((b.name ?? "").ToLowerInvariant(), out string part)
+                        ? part
+                        : (ActionNames.TryGetValue(otherAction.name, out string act) ? act : otherAction.name);
+                    return $"{map.name}/{shown}";
                 }
             }
         }
 
         return null;
+    }
+
+    private static readonly Dictionary<string, string> PartNames = new Dictionary<string, string>
+    {
+        { "up", "Adelante" }, { "down", "Atrás" }, { "left", "Izquierda" }, { "right", "Derecha" },
+    };
+
+    private static readonly Dictionary<string, string> ActionNames = new Dictionary<string, string>
+    {
+        { "Move", "Movimiento" }, { "Look", "Cámara" }, { "Attack", "Atacar" }, { "Interact", "Interactuar" },
+        { "Jump", "Saltar" }, { "Previous", "Anterior" }, { "Next", "Siguiente" }, { "LockOnTarget", "Fijar objetivo" },
+        { "Dash", "Dash" }, { "Skill1", "Habilidad 1" }, { "Skill2", "Habilidad 2" }, { "Pause", "Pausa" },
+        { "Journal", "Diario" }, { "ScrollTarget", "Cambiar objetivo" }, { "Aim", "Apuntar" },
+    };
+
+    private static bool IsGamepadPath(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        string p = path.ToLowerInvariant();
+        return p.StartsWith("<gamepad>") || p.StartsWith("<xinputcontroller>") ||
+               p.StartsWith("<dualshockgamepad>") || p.Contains("gamepad");
     }
 
     // ==================== RESET ====================

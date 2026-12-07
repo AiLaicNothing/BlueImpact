@@ -104,4 +104,7 @@ public class SettingSlider : MonoBehaviour
     }
 
     public float Value => slider != null ? slider.value : 0f;
+
+    // Para el cursor del mando: ajustar desde cualquier parte de la fila.
+    public Slider Slider => slider;
 }

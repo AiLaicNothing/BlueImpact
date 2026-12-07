@@ -37,6 +37,14 @@ public class MenuSettingsUI : MonoBehaviour
     [SerializeField] private KeybindButton keybindButtonPrefab;
     [SerializeField] private Button resetKeybindsButton;
 
+    [Header("Restaurar video")]
+    [Tooltip("Botón \"Restaurar\" de la pestaña Video.")]
+    [SerializeField] private Button resetVideoButton;
+    [Tooltip("Además de brillo/contraste/saturación, volver a resolución nativa y pantalla completa.")]
+    [SerializeField] private bool resetVideoIncludesResolution = false;
+    [Tooltip("Esquema con dibujo (PC / Xbox / PlayStation). Si está asignado, reemplaza la lista.")]
+    [SerializeField] private ControlsSchematic controlsSchematic;
+
     private SettingsManager settingsManager;
     private bool isOpen = false;
     private bool isGamepadActive = false;
@@ -55,11 +63,18 @@ public class MenuSettingsUI : MonoBehaviour
         if (resetKeybindsButton != null)
             resetKeybindsButton.onClick.AddListener(OnResetKeybindsClicked);
 
+        if (resetVideoButton != null)
+            resetVideoButton.onClick.AddListener(OnResetVideoClicked);
+
         HidePanel();
 
         settingsManager = SettingsManager.Instance;
         if (settingsManager == null)
             settingsManager = FindFirstObjectByType<SettingsManager>();
+
+        // Si existe un esquema de controles en el panel pero no se asignó, usarlo.
+        if (controlsSchematic == null)
+            controlsSchematic = GetComponentInChildren<ControlsSchematic>(true);
     }
 
     private void OnDisable()
@@ -76,6 +91,9 @@ public class MenuSettingsUI : MonoBehaviour
     {
         if (!isOpen) return;
 
+        // El esquema tiene sus propias pestañas: no cambiamos solos de dispositivo.
+        if (controlsSchematic != null) return;
+
         bool wasGamepad = isGamepadActive;
         if (Gamepad.current != null && Gamepad.current.wasUpdatedThisFrame)
             isGamepadActive = true;
@@ -90,6 +108,12 @@ public class MenuSettingsUI : MonoBehaviour
 
     private void RebuildKeybindList()
     {
+        if (controlsSchematic != null)
+        {
+            controlsSchematic.Setup(ToBinds(GetKeyboardKeybinds()), ToBinds(GetGamepadKeybinds()));
+            return;
+        }
+
         if (keybindsContainer == null || keybindButtonPrefab == null)
         {
             Debug.LogError("❌ No se puede crear keybinds — referencias nulas");
@@ -106,6 +130,14 @@ public class MenuSettingsUI : MonoBehaviour
             var btn = Instantiate(keybindButtonPrefab, keybindsContainer);
             btn.Initialize(label, action, binding);
         }
+    }
+
+    private static ControlsSchematic.Bind[] ToBinds((string label, string action, int binding)[] list)
+    {
+        var result = new ControlsSchematic.Bind[list.Length];
+        for (int i = 0; i < list.Length; i++)
+            result[i] = new ControlsSchematic.Bind(list[i].label, list[i].action, list[i].binding);
+        return result;
     }
 
     private (string label, string action, int binding)[] GetKeyboardKeybinds() => new[]
@@ -143,14 +175,35 @@ public class MenuSettingsUI : MonoBehaviour
         ("Pausa",            "Player/Pause",        1),
     };
 
+    private void OnResetVideoClicked()
+    {
+        if (settingsManager == null) return;
+
+        System.Action reset = () =>
+        {
+            settingsManager.ResetVideoToDefaults(resetVideoIncludesResolution);
+            InitializeVideoSettings(); // actualizar sliders y selector
+        };
+
+        // Con confirmación si existe el diálogo; si no, directo.
+        if (ConfirmDialogUI.Instance != null)
+            ConfirmDialogUI.Instance.Show("¿Restaurar los ajustes de imagen por defecto?", reset);
+        else
+            reset();
+    }
+
     private void OnResetKeybindsClicked()
     {
         if (InputRebindingManager.Instance == null) return;
 
         InputRebindingManager.Instance.ResetAllBindingsToDefault();
 
-        foreach (var btn in keybindsContainer.GetComponentsInChildren<KeybindButton>())
-            btn.RefreshDisplay();
+        if (keybindsContainer != null)
+            foreach (var btn in keybindsContainer.GetComponentsInChildren<KeybindButton>())
+                btn.RefreshDisplay();
+
+        if (controlsSchematic != null)
+            controlsSchematic.RefreshAll();
     }
 
     // ---------- OPEN / CLOSE ----------
@@ -270,7 +323,7 @@ public class MenuSettingsUI : MonoBehaviour
         var a = settingsManager.GetSettings().audio;
 
         if (masterVolumeSlider != null)
-            masterVolumeSlider.Initialize("Volumen Global", 0f, 1f, a.masterVolume,
+            masterVolumeSlider.Initialize("General", 0f, 1f, a.masterVolume,
                 v => settingsManager.SetMasterVolume(v), SettingSlider.DisplayFormat.Percentage);
 
         if (musicVolumeSlider != null)
@@ -278,7 +331,7 @@ public class MenuSettingsUI : MonoBehaviour
                 v => settingsManager.SetMusicVolume(v), SettingSlider.DisplayFormat.Percentage);
 
         if (sfxVolumeSlider != null)
-            sfxVolumeSlider.Initialize("Efectos de sonido", 0f, 1f, a.sfxVolume,
+            sfxVolumeSlider.Initialize("Efectos", 0f, 1f, a.sfxVolume,
                 v => settingsManager.SetSFXVolume(v), SettingSlider.DisplayFormat.Percentage);
 
         if (ambientVolumeSlider != null)
@@ -291,7 +344,7 @@ public class MenuSettingsUI : MonoBehaviour
         if (settingsManager != null && mouseSensitivitySlider != null)
         {
             var c = settingsManager.GetSettings().controls;
-            mouseSensitivitySlider.Initialize("Sensibilidad del mouse",
+            mouseSensitivitySlider.Initialize("Sensibilidad MOUSE",
                 SettingsManager.MinSensitivity, SettingsManager.MaxSensitivity,
                 Mathf.Clamp(c.mouseSensitivity, SettingsManager.MinSensitivity, SettingsManager.MaxSensitivity),
                 v => settingsManager.SetMouseSensitivity(v),
@@ -301,7 +354,7 @@ public class MenuSettingsUI : MonoBehaviour
         if (settingsManager != null && gamepadSensitivitySlider != null)
         {
             var c = settingsManager.GetSettings().controls;
-            gamepadSensitivitySlider.Initialize("Sensibilidad del control",
+            gamepadSensitivitySlider.Initialize("Sensibilidad mando",
                 SettingsManager.MinSensitivity, SettingsManager.MaxSensitivity,
                 Mathf.Clamp(c.gamepadSensitivity, SettingsManager.MinSensitivity, SettingsManager.MaxSensitivity),
                 v => settingsManager.SetGamepadSensitivity(v),

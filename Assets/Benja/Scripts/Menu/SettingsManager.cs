@@ -395,6 +395,25 @@ public class SettingsManager : MonoBehaviour
 
     // ==================== IMAGEN ====================
 
+    /// <summary>
+    /// Vuelve brillo, contraste y saturación a 100%.
+    /// Con includeResolution también pone la resolución nativa y pantalla completa.
+    /// </summary>
+    public void ResetVideoToDefaults(bool includeResolution)
+    {
+        currentSettings.display = new SettingsData.DisplaySettings();
+        ApplyDisplaySettings();
+
+        if (includeResolution)
+        {
+            currentSettings.video.fullscreen = new SettingsData.VideoSettings().fullscreen;
+            SetDefaultNativeResolution();
+            ApplyVideoSettings();
+        }
+
+        SaveSettings();
+    }
+
     public void SetBrightness(float value)
     {
         currentSettings.display.brightness = Mathf.Clamp(value, 0.5f, 1.5f);

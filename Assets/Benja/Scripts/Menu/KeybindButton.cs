@@ -21,6 +21,19 @@ public class KeybindButton : MonoBehaviour
     private int bindingIndex;
     private bool isListening = false;
 
+    // Avisa cuando se reasigna o resetea una tecla (el esquema de controles mueve sus líneas).
+    public static event System.Action BindingsChanged;
+
+    // Si se asigna, los nombres se muestran según el control (A / Cruz, LB / L1...).
+    private bool useScheme;
+    private ControlScheme scheme;
+
+    public void SetScheme(ControlScheme newScheme)
+    {
+        useScheme = true;
+        scheme = newScheme;
+    }
+
     private Color normalColor = Color.black;
     private Color conflictColor = new Color(1f, 0.3f, 0.3f);
 
@@ -46,8 +59,12 @@ public class KeybindButton : MonoBehaviour
         bindingIndex = binding;
 
         // Esperar a que InputRebindingManager exista antes de mostrar el texto
-        // (puede no estar listo si se inicia desde escena GAMEPLAY)
-        StartCoroutine(WaitAndRefreshDisplay());
+        // (puede no estar listo si se inicia desde escena GAMEPLAY).
+        // Un objeto inactivo no puede iniciar corrutinas: se refresca al activarse.
+        if (isActiveAndEnabled)
+            StartCoroutine(WaitAndRefreshDisplay());
+        else if (InputRebindingManager.Instance != null)
+            RefreshDisplay();
     }
 
     private IEnumerator WaitAndRefreshDisplay()
@@ -69,6 +86,12 @@ public class KeybindButton : MonoBehaviour
         RefreshDisplay();
     }
 
+    private void OnEnable()
+    {
+        if (!string.IsNullOrEmpty(actionName) && InputRebindingManager.Instance != null)
+            RefreshDisplay();
+    }
+
     private void OnButtonClicked()
     {
         if (!isListening)
@@ -85,6 +108,7 @@ public class KeybindButton : MonoBehaviour
 
         InputRebindingManager.Instance.ResetActionBinding(actionName);
         RefreshDisplay();
+        BindingsChanged?.Invoke();
         Debug.Log($"✅ Binding reseteado: {actionName}");
     }
 
@@ -110,6 +134,7 @@ public class KeybindButton : MonoBehaviour
         if (success)
         {
             RefreshDisplay();
+            BindingsChanged?.Invoke();
         }
         else if (conflictMessage != null)
         {
@@ -152,7 +177,9 @@ public class KeybindButton : MonoBehaviour
         }
 
         string path = InputRebindingManager.Instance.GetBindingPath(actionName, bindingIndex);
-        string displayName = InputRebindingManager.GetDisplayName(path);
+        string displayName = useScheme
+            ? ControlsSchematicLayout.GetDisplayName(path, scheme)
+            : InputRebindingManager.GetDisplayName(path);
 
         if (keybindText != null)
         {
