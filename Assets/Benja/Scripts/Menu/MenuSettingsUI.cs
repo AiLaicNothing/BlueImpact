@@ -17,7 +17,12 @@ public class MenuSettingsUI : MonoBehaviour
 
     [Header("VIDEO")]
     [SerializeField] private TMP_Dropdown resolutionDropdown;
+    [Tooltip("Selector con flechas (mejor para mando). Si está asignado, se usa en lugar del Dropdown.")]
+    [SerializeField] private SettingSelector resolutionSelector;
     [SerializeField] private Toggle fullscreenToggle;
+    [SerializeField] private SettingSlider brightnessSlider;
+    [SerializeField] private SettingSlider contrastSlider;
+    [SerializeField] private SettingSlider saturationSlider;
 
     [Header("AUDIO")]
     [SerializeField] private SettingSlider masterVolumeSlider;
@@ -27,6 +32,7 @@ public class MenuSettingsUI : MonoBehaviour
 
     [Header("CONTROLS")]
     [SerializeField] private SettingSlider mouseSensitivitySlider;
+    [SerializeField] private SettingSlider gamepadSensitivitySlider;
     [SerializeField] private Transform keybindsContainer;
     [SerializeField] private KeybindButton keybindButtonPrefab;
     [SerializeField] private Button resetKeybindsButton;
@@ -197,7 +203,27 @@ public class MenuSettingsUI : MonoBehaviour
         if (settingsManager == null) return;
         var s = settingsManager.GetSettings();
 
-        if (resolutionDropdown != null)
+        if (resolutionSelector != null)
+        {
+            var resolutions = settingsManager.GetBestResolutions();
+            int count = resolutions.Length;
+
+            // La lista viene de mayor a menor; en el selector va de menor a mayor
+            // para que la flecha derecha suba la resolución.
+            var labels = new System.Collections.Generic.List<string>(count);
+            for (int i = count - 1; i >= 0; i--)
+                labels.Add(settingsManager.GetResolutionString(i));
+
+            int index = s.video.resolutionIndex;
+            if (index < 0 || index >= count)
+                index = settingsManager.GetCurrentResolutionIndex();
+
+            resolutionSelector.Initialize(null, labels, count - 1 - index,
+                shown => settingsManager.SetResolution(count - 1 - shown));
+
+            if (resolutionDropdown != null) resolutionDropdown.gameObject.SetActive(false);
+        }
+        else if (resolutionDropdown != null)
         {
             // Misma lista que usa SettingsManager.SetResolution (sin duplicados por Hz)
             var resolutions = settingsManager.GetBestResolutions();
@@ -222,6 +248,20 @@ public class MenuSettingsUI : MonoBehaviour
             fullscreenToggle.onValueChanged.RemoveAllListeners();
             fullscreenToggle.onValueChanged.AddListener(v => settingsManager.SetFullscreen(v));
         }
+
+        var d = s.display;
+
+        if (brightnessSlider != null)
+            brightnessSlider.Initialize("Brillo", 0.5f, 1.5f, d.brightness,
+                v => settingsManager.SetBrightness(v), SettingSlider.DisplayFormat.Percentage0to200);
+
+        if (contrastSlider != null)
+            contrastSlider.Initialize("Contraste", 0.5f, 1.5f, d.contrast,
+                v => settingsManager.SetContrast(v), SettingSlider.DisplayFormat.Percentage0to200);
+
+        if (saturationSlider != null)
+            saturationSlider.Initialize("Saturaci\u00f3n", 0f, 2f, d.saturation,
+                v => settingsManager.SetSaturation(v), SettingSlider.DisplayFormat.Percentage0to200);
     }
 
     private void InitializeAudioSettings()
@@ -251,9 +291,20 @@ public class MenuSettingsUI : MonoBehaviour
         if (settingsManager != null && mouseSensitivitySlider != null)
         {
             var c = settingsManager.GetSettings().controls;
-            mouseSensitivitySlider.Initialize("Sensibilidad del mouse", 0.1f, 1.0f,
-                Mathf.Clamp(c.mouseSensitivity, 0.1f, 1.0f),
+            mouseSensitivitySlider.Initialize("Sensibilidad del mouse",
+                SettingsManager.MinSensitivity, SettingsManager.MaxSensitivity,
+                Mathf.Clamp(c.mouseSensitivity, SettingsManager.MinSensitivity, SettingsManager.MaxSensitivity),
                 v => settingsManager.SetMouseSensitivity(v),
+                SettingSlider.DisplayFormat.Decimal);
+        }
+
+        if (settingsManager != null && gamepadSensitivitySlider != null)
+        {
+            var c = settingsManager.GetSettings().controls;
+            gamepadSensitivitySlider.Initialize("Sensibilidad del control",
+                SettingsManager.MinSensitivity, SettingsManager.MaxSensitivity,
+                Mathf.Clamp(c.gamepadSensitivity, SettingsManager.MinSensitivity, SettingsManager.MaxSensitivity),
+                v => settingsManager.SetGamepadSensitivity(v),
                 SettingSlider.DisplayFormat.Decimal);
         }
 

@@ -34,8 +34,8 @@ namespace CMF
             else
                 _input = 0f;
 
-            //Apply mouse sensitivity;
-            _input *= mouseInputMultiplier;
+            //Apply mouse sensitivity (+ ajuste del menú de opciones);
+            _input *= mouseInputMultiplier * SettingsManager.MouseSensitivity;
 
             //Invert input;
             if(invertHorizontalInput)
@@ -58,8 +58,8 @@ namespace CMF
             else
                 _input = 0f;
 
-            //Apply mouse sensitivity;
-            _input *= mouseInputMultiplier;
+            //Apply mouse sensitivity (+ ajuste del menú de opciones);
+            _input *= mouseInputMultiplier * SettingsManager.MouseSensitivity;
 
             //Invert input;
             if(invertVerticalInput)

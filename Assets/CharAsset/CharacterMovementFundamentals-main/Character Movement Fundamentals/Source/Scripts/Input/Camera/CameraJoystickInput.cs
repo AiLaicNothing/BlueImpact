@@ -60,7 +60,7 @@ namespace CMF
             float input = ReadLook().x;
             if (Mathf.Abs(input) < deadZoneThreshold) input = 0f;
             if (invertHorizontalInput) input = -input;
-            return input * horizontalSensitivity;
+            return input * horizontalSensitivity * SettingsManager.GamepadSensitivity;
         }
 
         public override float GetVerticalCameraInput()
@@ -68,7 +68,7 @@ namespace CMF
             float input = ReadLook().y;
             if (Mathf.Abs(input) < deadZoneThreshold) input = 0f;
             if (invertVerticalInput) input = -input;
-            return input * verticalSensitivity;
+            return input * verticalSensitivity * SettingsManager.GamepadSensitivity;
         }
     }
 }

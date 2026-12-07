@@ -30,6 +30,10 @@ public class SettingsManager : MonoBehaviour
         // ✅ CACHEAR RESOLUCIONES ÚNICAS CON MEJOR REFRESH RATE (MÁXIMA PRIMERO)
         cachedBestResolutions = GetBestResolutionsInternal();
 
+        // Algunas plataformas o el editor pueden no informar resoluciones: usar la actual.
+        if (cachedBestResolutions == null || cachedBestResolutions.Length == 0)
+            cachedBestResolutions = new[] { Screen.currentResolution };
+
         LoadSettings();
         ApplyAllSettings();
 
@@ -84,6 +88,12 @@ public class SettingsManager : MonoBehaviour
     /// </summary>
     private void SanitizeAfterLoad()
     {
+        ResolveSavedResolution();
+
+        // Imagen: el brillo nunca es 0, así que 0 = archivo antiguo sin estos datos.
+        if (currentSettings.display == null || currentSettings.display.brightness <= 0f)
+            currentSettings.display = new SettingsData.DisplaySettings();
+
         var a = currentSettings.audio;
 
         // Si algún volumen está exactamente en 0 Y no hubo una sesión previa
@@ -106,6 +116,8 @@ public class SettingsManager : MonoBehaviour
         // Sensibilidad nunca puede ser 0
         if (currentSettings.controls.mouseSensitivity <= 0f)
             currentSettings.controls.mouseSensitivity = 1f;
+        if (currentSettings.controls.gamepadSensitivity <= 0f)
+            currentSettings.controls.gamepadSensitivity = 1f;
 
 
     }
@@ -113,24 +125,86 @@ public class SettingsManager : MonoBehaviour
     private void ResetToDefaultsInternal()
     {
         currentSettings = new SettingsData();
-        SetDefault1920x1080();
+        SetDefaultNativeResolution();
     }
 
-    private void SetDefault1920x1080()
+    // Default = resolución nativa del monitor del jugador.
+    private void SetDefaultNativeResolution()
     {
-        // ✅ BUSCAR 1920x1080 EN LAS RESOLUCIONES FILTRADAS
-        for (int i = 0; i < cachedBestResolutions.Length; i++)
+        int nativeW = Display.main.systemWidth;
+        int nativeH = Display.main.systemHeight;
+
+        // Por si el sistema no informa el tamaño (0), usar la del escritorio.
+        if (nativeW <= 0 || nativeH <= 0)
         {
-            if (cachedBestResolutions[i].width == 1920 && cachedBestResolutions[i].height == 1080)
-            {
-                currentSettings.video.resolutionIndex = i;
-                return;
-            }
+            nativeW = Screen.currentResolution.width;
+            nativeH = Screen.currentResolution.height;
         }
 
-        // Fallback: la máxima resolución disponible (índice 0)
-        currentSettings.video.resolutionIndex = 0;
-        Debug.LogWarning("⚠️ 1920x1080 no disponible — usando máxima resolución");
+        int index = FindBestResolutionIndex(nativeW, nativeH);
+        if (index < 0)
+        {
+            index = 0;
+            Debug.LogWarning($"Resolución nativa {nativeW}x{nativeH} no encontrada — usando la máxima disponible.");
+        }
+
+        SelectResolution(index);
+    }
+
+    // Busca ancho x alto en la lista: exacta, o la más grande que quepa. -1 si ninguna.
+    private int FindBestResolutionIndex(int width, int height)
+    {
+        if (width <= 0 || height <= 0) return -1;
+
+        for (int i = 0; i < cachedBestResolutions.Length; i++)
+            if (cachedBestResolutions[i].width == width && cachedBestResolutions[i].height == height)
+                return i;
+
+        // La lista va de mayor a menor: la primera que quepa es la más grande.
+        for (int i = 0; i < cachedBestResolutions.Length; i++)
+            if (cachedBestResolutions[i].width <= width && cachedBestResolutions[i].height <= height)
+                return i;
+
+        return -1;
+    }
+
+    // Guarda índice y ancho x alto juntos para que nunca se desincronicen.
+    private void SelectResolution(int index)
+    {
+        index = Mathf.Clamp(index, 0, cachedBestResolutions.Length - 1);
+        var v = currentSettings.video;
+        v.resolutionIndex = index;
+        v.width = cachedBestResolutions[index].width;
+        v.height = cachedBestResolutions[index].height;
+    }
+
+    // Al cargar: convierte lo guardado (ancho x alto, o índice de versiones antiguas)
+    // en un índice válido para el monitor actual.
+    private void ResolveSavedResolution()
+    {
+        var v = currentSettings.video;
+        if (v == null)
+        {
+            currentSettings.video = new SettingsData.VideoSettings();
+            SetDefaultNativeResolution();
+            return;
+        }
+
+        // Versión nueva: ancho x alto guardado.
+        int index = FindBestResolutionIndex(v.width, v.height);
+
+        // Versión antigua: solo índice. Se acepta si es válido y lo migramos a ancho x alto.
+        if (index < 0 && v.width <= 0 && v.resolutionIndex >= 0 && v.resolutionIndex < cachedBestResolutions.Length)
+            index = v.resolutionIndex;
+
+        if (index < 0)
+        {
+            // Lo guardado no existe en este monitor (o es más grande): usar la nativa.
+            SetDefaultNativeResolution();
+            return;
+        }
+
+        SelectResolution(index);
     }
 
     public void SaveSettings()
@@ -160,7 +234,14 @@ public class SettingsManager : MonoBehaviour
     private void ApplyAllSettings()
     {
         ApplyVideoSettings();
+        ApplyDisplaySettings();
         ApplyAudioSettings();
+    }
+
+    private void ApplyDisplaySettings()
+    {
+        var d = currentSettings.display;
+        DisplaySettingsVolume.Apply(d.brightness, d.contrast, d.saturation);
     }
 
     private void ApplyVideoSettings()
@@ -168,11 +249,16 @@ public class SettingsManager : MonoBehaviour
         var v = currentSettings.video;
 
         // ✅ USAR RESOLUCIONES CACHEADAS (FILTRADAS)
-        if (v.resolutionIndex >= 0 && v.resolutionIndex < cachedBestResolutions.Length)
-        {
-            var resolution = cachedBestResolutions[v.resolutionIndex];
-            Screen.SetResolution(resolution.width, resolution.height, v.fullscreen);
-        }
+        if (v.resolutionIndex < 0 || v.resolutionIndex >= cachedBestResolutions.Length)
+            SetDefaultNativeResolution();
+
+        var resolution = cachedBestResolutions[v.resolutionIndex];
+
+        // Evita cambios innecesarios (en algunos equipos provocan un parpadeo).
+        if (Screen.width == resolution.width && Screen.height == resolution.height && Screen.fullScreen == v.fullscreen)
+            return;
+
+        Screen.SetResolution(resolution.width, resolution.height, v.fullscreen);
     }
 
 
@@ -220,7 +306,7 @@ public class SettingsManager : MonoBehaviour
     // ✅ OBTENER STRING DE RESOLUCIÓN
     public string GetResolutionString(int index)
     {
-        if (index < cachedBestResolutions.Length)
+        if (index >= 0 && index < cachedBestResolutions.Length)
         {
             var r = cachedBestResolutions[index];
             return $"{r.width}x{r.height}";
@@ -251,7 +337,7 @@ public class SettingsManager : MonoBehaviour
         // ✅ VALIDAR CONTRA RESOLUCIONES FILTRADAS
         if (index >= 0 && index < cachedBestResolutions.Length)
         {
-            currentSettings.video.resolutionIndex = index;
+            SelectResolution(index);
             ApplyVideoSettings();
             if (autoSaveOnChange) SaveSettings();
             Debug.Log($"✅ Resolución cambiada a: {GetResolutionString(index)}");
@@ -303,9 +389,49 @@ public class SettingsManager : MonoBehaviour
 
     public void SetMouseSensitivity(float value)
     {
-        currentSettings.controls.mouseSensitivity = Mathf.Clamp(value, 0.1f, 1f);
+        currentSettings.controls.mouseSensitivity = Mathf.Clamp(value, MinSensitivity, MaxSensitivity);
         if (autoSaveOnChange) SaveSettings();
     }
+
+    // ==================== IMAGEN ====================
+
+    public void SetBrightness(float value)
+    {
+        currentSettings.display.brightness = Mathf.Clamp(value, 0.5f, 1.5f);
+        ApplyDisplaySettings();
+        if (autoSaveOnChange) SaveSettings();
+    }
+
+    public void SetContrast(float value)
+    {
+        currentSettings.display.contrast = Mathf.Clamp(value, 0.5f, 1.5f);
+        ApplyDisplaySettings();
+        if (autoSaveOnChange) SaveSettings();
+    }
+
+    public void SetSaturation(float value)
+    {
+        currentSettings.display.saturation = Mathf.Clamp(value, 0f, 2f);
+        ApplyDisplaySettings();
+        if (autoSaveOnChange) SaveSettings();
+    }
+
+    public void SetGamepadSensitivity(float value)
+    {
+        currentSettings.controls.gamepadSensitivity = Mathf.Clamp(value, MinSensitivity, MaxSensitivity);
+        if (autoSaveOnChange) SaveSettings();
+    }
+
+    // Rango de los sliders de sensibilidad (1 = velocidad original de la cámara).
+    public const float MinSensitivity = 0.2f;
+    public const float MaxSensitivity = 2f;
+
+    // Lectura rápida para las cámaras (1 si todavía no hay SettingsManager).
+    public static float MouseSensitivity =>
+        Instance != null && Instance.currentSettings != null ? Instance.currentSettings.controls.mouseSensitivity : 1f;
+
+    public static float GamepadSensitivity =>
+        Instance != null && Instance.currentSettings != null ? Instance.currentSettings.controls.gamepadSensitivity : 1f;
 
     public void SetInvertMouseY(bool invert)
     {
