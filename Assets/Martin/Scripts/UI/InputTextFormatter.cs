@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.DualShock;
+using UnityEngine.InputSystem.Utilities;
 
 [Serializable]
 public class InputTextToken
@@ -21,9 +24,28 @@ public class InputTextFormatter : MonoBehaviour
     [Header("Avaible Placeholders")]
     [SerializeField] private List<InputTextToken> _tokens = new();
 
+    [Header("Iconos de mando (TMP Sprite Asset de 'controller icons.png')")]
+    [Tooltip("Si está vacío, con mando se muestra texto como antes.")]
+    [SerializeField] private TMP_SpriteAsset _gamepadIcons;
+    [Tooltip("Tamaño del icono respecto al texto (100 = el que da el Sprite Asset).")]
+    [SerializeField] private int _iconSizePercent = 100;
+    [Tooltip("Mostrar el nombre del botón junto al icono. Ej: [icono] Cruz")]
+    [SerializeField] private bool _showButtonName = true;
+    [Tooltip("Formato del texto de teclado/mouse. {0} = tecla. Ej: <b>[{0}]</b>")]
+    [SerializeField] private string _keyboardFormat = "<b>[{0}]</b>";
+
+    public TMP_SpriteAsset GamepadIcons => _gamepadIcons;
+
     public event Action OnBindingChanged;
 
     private string lastControlScheme;
+    private ControlScheme lastGamepadBrand;
+
+    // Último dispositivo usado DE VERDAD (botones, teclas o sticks).
+    // No usamos PlayerInput.currentControlScheme porque el cursor del mando mueve
+    // el ratón y PlayerInput cambiaba a "teclado" a cada rato (parpadeo).
+    private bool usingGamepad;
+    private IDisposable anyButtonListener;
 
     private void OnEnable()
     {
@@ -31,6 +53,9 @@ public class InputTextFormatter : MonoBehaviour
         PlayerSpawn_Manager.OnPlayerSpawned += HandlePlayerSpawned;
 
         InputSystem.onActionChange += HandleActionChange;
+
+        usingGamepad = ControlsSchematic.DetectScheme() != ControlScheme.KeyboardMouse;
+        anyButtonListener = InputSystem.onAnyButtonPress.Call(OnAnyButtonPress);
 
         // ADDED: Retrieve the player if already spawned.
         if (PlayerSpawn_Manager.Instance != null)
@@ -48,6 +73,25 @@ public class InputTextFormatter : MonoBehaviour
         PlayerSpawn_Manager.OnPlayerSpawned -= HandlePlayerSpawned;
 
         InputSystem.onActionChange -= HandleActionChange;
+
+        anyButtonListener?.Dispose();
+        anyButtonListener = null;
+    }
+
+    private void OnAnyButtonPress(InputControl control)
+    {
+        if (control == null) return;
+
+        if (control.device is Gamepad) SetUsingGamepad(true);
+        else if (control.device is Keyboard || control.device is Mouse) SetUsingGamepad(false);
+    }
+
+    private void SetUsingGamepad(bool value)
+    {
+        if (usingGamepad == value) return;
+
+        usingGamepad = value;
+        OnBindingChanged?.Invoke();
     }
 
     private void OnDestroy()
@@ -68,12 +112,18 @@ public class InputTextFormatter : MonoBehaviour
 
     private void Update()
     {
-        if (_playerInput == null) return;
+        // Los sticks no son "botones": si se mueven, se está usando el mando.
+        Gamepad pad = Gamepad.current;
+        if (pad != null && (pad.leftStick.ReadValue().sqrMagnitude > 0.25f ||
+                            pad.rightStick.ReadValue().sqrMagnitude > 0.25f ||
+                            pad.dpad.ReadValue().sqrMagnitude > 0.25f))
+            SetUsingGamepad(true);
 
-        if (lastControlScheme != _playerInput.currentControlScheme)
+        // Cambio de mando Xbox a PlayStation (o al revés).
+        ControlScheme brand = GetGamepadBrand();
+        if (brand != lastGamepadBrand)
         {
-            lastControlScheme = _playerInput.currentControlScheme;
-
+            lastGamepadBrand = brand;
             OnBindingChanged?.Invoke();
         }
     }
@@ -88,21 +138,20 @@ public class InputTextFormatter : MonoBehaviour
         }
     }
 
-    public string Format(string originalText)
+    public string Format(string originalText) => Format(originalText, false);
+
+    /// <summary>
+    /// compact = true: solo el icono (o el nombre corto si no hay icono) y la tecla sin corchetes.
+    /// Para etiquetas pequeñas, como las de los slots de habilidad (Q / E / L1 / LB).
+    /// </summary>
+    public string Format(string originalText, bool compact)
     {
         if (string.IsNullOrEmpty(originalText)) return string.Empty;
 
         if (_playerInput == null || _playerInput.actions == null) return originalText;
 
         string result = originalText;
-        string bindingGroup = null;
-
-        if (!string.IsNullOrEmpty(_playerInput.currentControlScheme))
-        {
-            var scheme = _playerInput.actions.FindControlScheme(_playerInput.currentControlScheme);
-
-            if (scheme.HasValue) bindingGroup = scheme.Value.bindingGroup;
-        }
+        string bindingGroup = GetBindingGroup(usingGamepad);
 
         foreach (InputTextToken token in _tokens)
         {
@@ -116,15 +165,26 @@ public class InputTextFormatter : MonoBehaviour
 
             string buttonName;
 
-            if (TryGetKeyboardComposite(action, bindingGroup, out string compositeName))
+            if (UsingGamepad() && TryGetGamepadLabel(action, bindingGroup, compact, out string padLabel))
             {
-                buttonName = compositeName;
+                // Mando: icono (o nombre corto si no hay icono para ese botón).
+                buttonName = padLabel;
+            }
+            else if (TryGetKeyboardComposite(action, bindingGroup, out string compositeName))
+            {
+                buttonName = compact ? compositeName : FormatKey(compositeName);
             }
             else
             {
                 buttonName = action.GetBindingDisplayString(options: 
                     InputBinding.DisplayStringOptions.DontIncludeInteractions,
                     group: bindingGroup);
+
+                // Bindings sin grupo asignado en el Input Actions: buscar por dispositivo.
+                if (string.IsNullOrWhiteSpace(buttonName))
+                    buttonName = GetDisplayByDevice(action, UsingGamepad());
+
+                if (!UsingGamepad() && !compact) buttonName = FormatKey(buttonName);
             }
 
             if (string.IsNullOrWhiteSpace(buttonName)) continue;
@@ -137,6 +197,150 @@ public class InputTextFormatter : MonoBehaviour
         return result;
     }
 
+
+    // =========================
+    // MANDO: iconos
+    // =========================
+
+    private string FormatKey(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrEmpty(_keyboardFormat)) return key;
+        return string.Format(_keyboardFormat, key);
+    }
+
+    private bool UsingGamepad() => usingGamepad;
+
+    // Grupo de bindings del esquema (Gamepad o Keyboard&Mouse) según el dispositivo en uso.
+    private string GetBindingGroup(bool gamepad)
+    {
+        if (_playerInput == null || _playerInput.actions == null) return null;
+
+        string want = gamepad ? "<Gamepad>" : "<Keyboard>";
+
+        foreach (InputControlScheme scheme in _playerInput.actions.controlSchemes)
+            foreach (var req in scheme.deviceRequirements)
+                if (!string.IsNullOrEmpty(req.controlPath) &&
+                    req.controlPath.StartsWith(want, StringComparison.OrdinalIgnoreCase))
+                    return scheme.bindingGroup;
+
+        return null;
+    }
+
+    // Xbox o PlayStation según el mando que usa el jugador (KeyboardMouse si no hay mando).
+    public ControlScheme GetGamepadBrand()
+    {
+        Gamepad pad = null;
+
+        if (_playerInput != null)
+            foreach (InputDevice device in _playerInput.devices)
+                if (device is Gamepad g) { pad = g; break; }
+
+        if (pad == null) pad = Gamepad.current;
+        if (pad == null) return ControlScheme.KeyboardMouse;
+
+        return pad is DualShockGamepad ? ControlScheme.PlayStation : ControlScheme.Xbox;
+    }
+
+    // Índice del sprite en 'controller icons.png' (controller icons_N).
+    private static readonly Dictionary<string, int> SharedIcons = new()
+    {
+        { "leftstick", 18 }, { "rightstick", 17 }, { "rightstickpress", 16 },
+        { "leftstick/right", 4 }, { "leftstick/up", 5 }, { "leftstick/down", 6 }, { "leftstick/left", 7 },
+        { "rightstick/right", 0 }, { "rightstick/up", 1 }, { "rightstick/down", 2 }, { "rightstick/left", 3 },
+    };
+
+    private static readonly Dictionary<string, int> XboxIcons = new()
+    {
+        { "buttonwest", 8 }, { "buttonnorth", 9 }, { "buttonsouth", 10 }, { "buttoneast", 11 },
+    };
+
+    private static readonly Dictionary<string, int> PlayStationIcons = new()
+    {
+        { "buttonnorth", 20 }, { "buttoneast", 21 }, { "buttonwest", 22 }, { "buttonsouth", 23 },
+        { "leftshoulder", 12 }, { "rightshoulder", 13 }, { "lefttrigger", 14 }, { "righttrigger", 15 },
+        { "start", 19 }, { "touchpadbutton", 24 },
+    };
+
+    // Primer binding (no compuesto) del dispositivo pedido, sin depender de los grupos.
+    private static string GetDisplayByDevice(InputAction action, bool gamepad)
+    {
+        for (int i = 0; i < action.bindings.Count; i++)
+        {
+            InputBinding b = action.bindings[i];
+            if (b.isComposite || b.isPartOfComposite) continue;
+
+            string p = (b.effectivePath ?? "").ToLowerInvariant();
+            bool isKbm = p.StartsWith("<keyboard>") || p.StartsWith("<mouse>");
+            bool isPad = p.StartsWith("<gamepad>") || p.Contains("dualshock") || p.Contains("xinput");
+
+            if (gamepad ? isPad : isKbm)
+                return action.GetBindingDisplayString(i, InputBinding.DisplayStringOptions.DontIncludeInteractions);
+        }
+        return null;
+    }
+
+    private bool TryGetGamepadLabel(InputAction action, string bindingGroup, bool compact, out string label)
+    {
+        label = null;
+
+        ControlScheme brand = GetGamepadBrand();
+        if (brand == ControlScheme.KeyboardMouse) brand = ControlScheme.Xbox;
+
+        // Con PlayStation se prefieren los bindings propios de PS (ej. panel táctil);
+        // con Xbox se ignoran.
+        string path = null;
+        string psPath = null;
+        foreach (InputBinding b in action.bindings)
+        {
+            if (b.isComposite || b.isPartOfComposite) continue;
+
+            string p = b.effectivePath;
+            if (string.IsNullOrEmpty(p)) continue;
+
+            // Un binding sin grupos (mal configurado en el Input Actions) se acepta igual:
+            // el filtro por dispositivo de abajo decide si es de mando.
+            bool groupOk = string.IsNullOrEmpty(bindingGroup) || string.IsNullOrEmpty(b.groups?.Trim(';')) ||
+                           InputBinding.MaskByGroup(bindingGroup).Matches(b);
+            if (!groupOk) continue;
+
+            string lower = p.ToLowerInvariant();
+            if (lower.StartsWith("<keyboard>") || lower.StartsWith("<mouse>") || lower.StartsWith("<pointer>") ||
+                lower.StartsWith("<touchscreen>") || lower.StartsWith("<xr")) continue;
+
+            bool psOnly = lower.StartsWith("<dualshock") || lower.StartsWith("<dualsense");
+            if (psOnly)
+            {
+                if (psPath == null) psPath = p;
+                continue;
+            }
+
+            if (path == null) path = p;
+        }
+
+        if (brand == ControlScheme.PlayStation && psPath != null) path = psPath;
+        if (path == null) return false;
+
+        string control = ControlsSchematicLayout.Normalize(path);
+        control = control.Substring(control.IndexOf('/') + 1); // quitar "gamepad/"
+
+        var brandIcons = brand == ControlScheme.PlayStation ? PlayStationIcons : XboxIcons;
+
+        if (_gamepadIcons != null &&
+            (brandIcons.TryGetValue(control, out int index) || SharedIcons.TryGetValue(control, out index)))
+        {
+            string sprite = $"<sprite name=\"controller icons_{index}\">";
+            if (_iconSizePercent != 100) sprite = $"<size={_iconSizePercent}%>{sprite}</size>";
+
+            label = _showButtonName && !compact
+                ? $"{sprite} <b>{ControlsSchematicLayout.GetDisplayName(path, brand)}</b>"
+                : sprite;
+            return true;
+        }
+
+        // Sin icono (ej. LB/RB en Xbox, cruceta): nombre corto en negrita.
+        label = "<b>" + ControlsSchematicLayout.GetDisplayName(path, brand) + "</b>";
+        return true;
+    }
 
     private bool TryGetKeyboardComposite(InputAction action, string bindingGroup, out string result)
     {

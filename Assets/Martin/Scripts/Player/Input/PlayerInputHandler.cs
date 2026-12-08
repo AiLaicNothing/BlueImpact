@@ -13,7 +13,27 @@ public class PlayerInputHandler : CharacterInput
     private InputAction aimAction;
     private bool aimFromEvent;
 
-    public Vector2 moveInput { get; private set; }
+    // Se guarda siempre lo que marca el stick/teclas; mientras hay un panel abierto se devuelve cero.
+    // Así, al cerrar el panel con una tecla de movimiento mantenida, el personaje sigue andando.
+    private Vector2 rawMoveInput;
+    public Vector2 moveInput => InputBlocked ? Vector2.zero : rawMoveInput;
+
+    [Header("Paneles / menús")]
+    [Tooltip("Tras cerrar un panel, ignorar pulsaciones durante este tiempo (s). " +
+             "Evita que el botón que cerró el panel (X / clic) salte o ataque.")]
+    [SerializeField] private float resumeInputDelay = 0.15f;
+    private float unblockTime;
+
+    // Sin GameModeManager (escena de prueba) se juega normal.
+    private static bool IsGameplayMode =>
+        GameModeManager.Instance == null || GameModeManager.Instance.CurrentMode == GameMode.Gameplay;
+
+    /// <summary>
+    /// True mientras no se debe actuar: cinemática/diálogo, cualquier panel o menú abierto
+    /// (modo distinto de Gameplay) y un instante justo después de cerrarlo.
+    /// </summary>
+    public bool InputBlocked =>
+        GameModeManager.IsCinematicMode || !IsGameplayMode || Time.unscaledTime < unblockTime;
     public bool hasJumped { get; private set; }
     public bool hasDashed { get; private set; }
     public bool isAiming { get; private set; }
@@ -95,9 +115,20 @@ public class PlayerInputHandler : CharacterInput
 
     // Entering a cinematic/dialogue: forget anything pressed or held before it
     // (a held move key, a buffered attack, a lock-on press...).
+    // Abrir o cerrar un panel: olvidar pulsaciones pendientes (ataque en buffer, salto...)
+    // y, al volver al juego, ignorar un instante las pulsaciones del botón que cerró el panel.
     private void HandleGameModeChanged(GameMode mode)
     {
-        if (mode == GameMode.Cutscene || mode == GameMode.Dialogue) ClearInputs();
+        if (mode == GameMode.Cutscene || mode == GameMode.Dialogue)
+        {
+            ClearInputs();
+            return;
+        }
+
+        ClearPressedInputs();
+
+        if (mode == GameMode.Gameplay)
+            unblockTime = Time.unscaledTime + resumeInputDelay;
     }
 
     private void OnDestroy()
@@ -128,21 +159,20 @@ public class PlayerInputHandler : CharacterInput
 
     public void OnMove(InputAction.CallbackContext context)
     {
-        if (GameModeManager.IsCinematicMode) return;
-
-        moveInput = context.ReadValue<Vector2>();
+        // Siempre se guarda (también al soltar en un menú); moveInput ya devuelve cero si está bloqueado.
+        rawMoveInput = context.ReadValue<Vector2>();
     }
 
     public void OnJump(InputAction.CallbackContext context)
     {
-        if (GameModeManager.IsCinematicMode) return;
+        if (InputBlocked) return;
 
         hasJumped = true;
     }
 
     public void OnDash(InputAction.CallbackContext context)
     {
-        if (GameModeManager.IsCinematicMode) return;
+        if (InputBlocked) return;
 
         if (context.started)
         {
@@ -153,7 +183,7 @@ public class PlayerInputHandler : CharacterInput
     //--> Optional: can still be wired as a Unity Event
     public void OnAiming(InputAction.CallbackContext context)
     {
-        if (GameModeManager.IsCinematicMode) return;
+        if (InputBlocked) return;
 
         aimFromEvent = context.ReadValueAsButton();
     }
@@ -167,7 +197,7 @@ public class PlayerInputHandler : CharacterInput
 
     public void OnLockTarget(InputAction.CallbackContext context)
     {
-        if (GameModeManager.IsCinematicMode) return;
+        if (InputBlocked) return;
 
         if (context.started)
         {
@@ -177,14 +207,14 @@ public class PlayerInputHandler : CharacterInput
 
     public void OnScrollWheel(InputAction.CallbackContext context)
     {
-        if (GameModeManager.IsCinematicMode) return;
+        if (InputBlocked) return;
 
         scrollInput = context.ReadValue<Vector2>();
     }
 
     public void OnAttack(InputAction.CallbackContext context)
     {
-        if (GameModeManager.IsCinematicMode) return;
+        if (InputBlocked) return;
 
         if (context.started)
         {
@@ -194,7 +224,7 @@ public class PlayerInputHandler : CharacterInput
 
     public void OnMelee(InputAction.CallbackContext context)
     {
-        if (GameModeManager.IsCinematicMode) return;
+        if (InputBlocked) return;
 
         if (context.started)
         {
@@ -204,7 +234,7 @@ public class PlayerInputHandler : CharacterInput
 
     public void OnSkill1Pressed(InputAction.CallbackContext context)
     {
-        if (GameModeManager.IsCinematicMode) return;
+        if (InputBlocked) return;
 
         if (context.started)
         {
@@ -235,7 +265,7 @@ public class PlayerInputHandler : CharacterInput
     // Antes cada habilidad tenía el mismo bloque copiado con Debug.Log
     private void HandleSkillInput(InputAction.CallbackContext context, int index)
     {
-        if (GameModeManager.IsCinematicMode) return;
+        if (InputBlocked) return;
 
         if (context.started)
         {
@@ -257,8 +287,8 @@ public class PlayerInputHandler : CharacterInput
             attackBufferCounter -= Time.deltaTime;
         }
 
-        // Cinematic / dialogue: no camera look and no aiming.
-        if (GameModeManager.IsCinematicMode)
+        // Cinematic / dialogue / panel abierto: no camera look and no aiming.
+        if (InputBlocked)
         {
             gamepadLookInput = Vector2.zero;
             isAiming = false;
@@ -301,9 +331,25 @@ public class PlayerInputHandler : CharacterInput
         skillPressedIndex = -1;
     }
 
+    // Solo lo "pulsado" (no el movimiento mantenido): saltos, dash, ataques en buffer, habilidades.
+    private void ClearPressedInputs()
+    {
+        hasJumped = false;
+        hasDashed = false;
+        onLockTarget = false;
+        scrollInput = Vector2.zero;
+        skill1Pressed = false;
+        skillPressedIndex = -1;
+        attackBufferCounter = 0f;
+        bufferedAttackType = AttackInputType.None;
+        onMelee = false;
+        aimFromEvent = false;
+        isAiming = false;
+    }
+
     public void ClearInputs()
     {
-        moveInput = Vector2.zero;
+        rawMoveInput = Vector2.zero;
 
         hasJumped = false;
         hasDashed = false;

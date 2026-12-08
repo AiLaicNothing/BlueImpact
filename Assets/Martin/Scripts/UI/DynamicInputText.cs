@@ -4,6 +4,8 @@ using UnityEngine;
 public class DynamicInputText : MonoBehaviour
 {
     [SerializeField] private TextMeshProUGUI textComponent;
+    [Tooltip("Solo icono o tecla, sin nombre ni corchetes. Para etiquetas pequeñas (slots de habilidad).")]
+    [SerializeField] private bool compact;
 
     private string original_Text;
     private InputTextFormatter formatter;
@@ -26,6 +28,16 @@ public class DynamicInputText : MonoBehaviour
         if (textComponent == null) textComponent = GetComponent<TextMeshProUGUI>();
 
         original_Text = textComponent != null ? textComponent.text : "";
+    }
+
+    // Si el formateador aparece después (escenas que cargan en otro orden), engancharse entonces.
+    private void Update()
+    {
+        if (formatter == null && InputTextFormatter.Instance != null)
+        {
+            TrySubscribe();
+            RefreshText();
+        }
     }
 
     private void TrySubscribe()
@@ -56,6 +68,10 @@ public class DynamicInputText : MonoBehaviour
 
         InputTextFormatter current = InputTextFormatter.Instance;
 
-        textComponent.text = current != null? current.Format(original_Text) : original_Text;
+        // Para que <sprite name="..."> encuentre los iconos del mando.
+        if (current != null && current.GamepadIcons != null && textComponent.spriteAsset != current.GamepadIcons)
+            textComponent.spriteAsset = current.GamepadIcons;
+
+        textComponent.text = current != null? current.Format(original_Text, compact) : original_Text;
     }
 }

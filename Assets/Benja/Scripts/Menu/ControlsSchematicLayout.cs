@@ -201,19 +201,36 @@ public static class ControlsSchematicLayout
     {
         { "buttonsouth", "A" }, { "buttoneast", "B" }, { "buttonwest", "X" }, { "buttonnorth", "Y" },
         { "leftshoulder", "LB" }, { "rightshoulder", "RB" }, { "lefttrigger", "LT" }, { "righttrigger", "RT" },
-        { "leftstick", "Stick Izq" }, { "rightstick", "Stick Der" }, { "leftstickpress", "LS (clic)" }, { "rightstickpress", "RS (clic)" },
+        { "leftstick", "Stick izquierdo" }, { "rightstick", "Stick derecho" },
+        { "leftstickpress", "LS (presionar)" }, { "rightstickpress", "RS (presionar)" },
         { "start", "Menú" }, { "select", "Vista" },
-        { "dpad", "Cruceta" }, { "dpad/up", "Cruceta Arriba" }, { "dpad/down", "Cruceta Abajo" }, { "dpad/left", "Cruceta Izq" }, { "dpad/right", "Cruceta Der" },
+        { "dpad", "Cruceta" }, { "dpad/up", "Cruceta arriba" }, { "dpad/down", "Cruceta abajo" },
+        { "dpad/left", "Cruceta izquierda" }, { "dpad/right", "Cruceta derecha" },
     };
 
+    // Nombres oficiales de PlayStation en español.
     private static readonly Dictionary<string, string> PlayStationNames = new Dictionary<string, string>
     {
-        { "buttonsouth", "Cruz" }, { "buttoneast", "Círculo" }, { "buttonwest", "Cuadrado" }, { "buttonnorth", "Triángulo" },
+        { "buttonsouth", "Equis" }, { "buttoneast", "Círculo" }, { "buttonwest", "Cuadrado" }, { "buttonnorth", "Triángulo" },
         { "leftshoulder", "L1" }, { "rightshoulder", "R1" }, { "lefttrigger", "L2" }, { "righttrigger", "R2" },
-        { "leftstick", "Stick Izq" }, { "rightstick", "Stick Der" }, { "leftstickpress", "L3" }, { "rightstickpress", "R3" },
-        { "start", "Options" }, { "select", "Create" }, { "touchpadbutton", "Panel táctil" },
-        { "dpad", "Cruceta" }, { "dpad/up", "Cruceta Arriba" }, { "dpad/down", "Cruceta Abajo" }, { "dpad/left", "Cruceta Izq" }, { "dpad/right", "Cruceta Der" },
+        { "leftstick", "Joystick izquierdo" }, { "rightstick", "Joystick derecho" },
+        { "leftstickpress", "L3" }, { "rightstickpress", "R3" },
+        { "touchpadbutton", "Panel táctil" },
+        { "dpad", "Botones de dirección" }, { "dpad/up", "Arriba" }, { "dpad/down", "Abajo" },
+        { "dpad/left", "Izquierda" }, { "dpad/right", "Derecha" },
+        // start / select dependen del modelo: ver PlayStationSystemName.
     };
+
+    // PS5 (DualSense): Opciones / Crear. PS4 (DualShock 4): OPTIONS / SHARE.
+    private static string PlayStationSystemName(string control)
+    {
+        var pad = UnityEngine.InputSystem.Gamepad.current;
+        bool ps5 = pad != null && pad.GetType().Name.Contains("DualSense");
+
+        if (control == "start") return ps5 ? "Opciones" : "OPTIONS";
+        if (control == "select") return ps5 ? "Crear" : "SHARE";
+        return null;
+    }
 
     private static readonly Dictionary<string, string> KeyboardNames = new Dictionary<string, string>
     {
@@ -240,6 +257,12 @@ public static class ControlsSchematicLayout
             : KeyboardNames;
 
         if (names.TryGetValue(control, out string name)) return name;
+
+        if (scheme == ControlScheme.PlayStation && key.StartsWith("gamepad/"))
+        {
+            string system = PlayStationSystemName(control);
+            if (system != null) return system;
+        }
         if (control.Length == 1) return control.ToUpperInvariant();   // letras y números
         if (control.StartsWith("f") && int.TryParse(control.Substring(1), out _)) return control.ToUpperInvariant(); // F1..F12
         return char.ToUpperInvariant(control[0]) + control.Substring(1);

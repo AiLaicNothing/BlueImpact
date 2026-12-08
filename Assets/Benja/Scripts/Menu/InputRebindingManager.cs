@@ -170,6 +170,8 @@ public class InputRebindingManager : MonoBehaviour
         // Solo dentro del mismo mapa (Player). El mapa UI usa WASD/flechas para navegar
         // menús y no debe bloquear las teclas de juego.
         var map = currentAction.actionMap;
+        bool currentIsPart = currentBindingIndex >= 0 && currentBindingIndex < currentAction.bindings.Count
+                             && currentAction.bindings[currentBindingIndex].isPartOfComposite;
 
         foreach (var otherAction in map.actions)
         {
@@ -185,6 +187,11 @@ public class InputRebindingManager : MonoBehaviour
                 // sus partes (Up/Down/Left/Right) SÍ se revisan, así "A" no puede
                 // ser Izquierda y Derecha a la vez.
                 if (b.isComposite)
+                    continue;
+
+                // Otro binding de la MISMA acción (ej. Diario en Vista y en panel táctil):
+                // repetir botón ahí no rompe nada. Salvo en direcciones (W/A/S/D), que sí deben ser distintas.
+                if (otherAction == currentAction && !b.isPartOfComposite && !currentIsPart)
                     continue;
 
                 if (string.Equals(b.effectivePath, newPath, System.StringComparison.OrdinalIgnoreCase))
@@ -298,6 +305,24 @@ public class InputRebindingManager : MonoBehaviour
         if (action == null || bindingIndex >= action.bindings.Count)
             return "";
         return action.bindings[bindingIndex].effectivePath;
+    }
+
+    /// <summary>
+    /// Índice del primer binding cuyo path original empieza por 'devicePrefix'
+    /// (ej. "<DualShockGamepad>" para botones solo de PlayStation). -1 si no hay.
+    /// </summary>
+    public int FindBindingIndex(string actionName, string devicePrefix)
+    {
+        var action = inputActions != null ? inputActions.FindAction(actionName) : null;
+        if (action == null) return -1;
+
+        for (int i = 0; i < action.bindings.Count; i++)
+        {
+            string p = action.bindings[i].path;
+            if (!string.IsNullOrEmpty(p) && p.StartsWith(devicePrefix, System.StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+        return -1;
     }
 
     public static string GetDisplayName(string path)

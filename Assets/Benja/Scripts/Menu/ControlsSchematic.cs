@@ -141,6 +141,17 @@ public class ControlsSchematic : MonoBehaviour
         dirty = true;
     }
 
+    // En PlayStation, si la acción tiene un binding propio de PS (ej. panel táctil), se usa ese.
+    private int ResolveBinding(Bind b)
+    {
+        if (scheme == ControlScheme.PlayStation && InputRebindingManager.Instance != null)
+        {
+            int ps = InputRebindingManager.Instance.FindBindingIndex(b.action, "<DualShockGamepad>");
+            if (ps >= 0) return ps;
+        }
+        return b.binding;
+    }
+
     private void SetTabVisual(Button tab, bool active)
     {
         if (tab == null || tab.targetGraphic == null) return;
@@ -163,7 +174,7 @@ public class ControlsSchematic : MonoBehaviour
             c.gameObject.name = "Callout_" + b.label;
             c.gameObject.SetActive(true);
             c.SetScheme(scheme);
-            c.Initialize(b.label, b.action, b.binding);
+            c.Initialize(b.label, b.action, ResolveBinding(b));
             callouts.Add(c);
         }
     }
@@ -197,7 +208,7 @@ public class ControlsSchematic : MonoBehaviour
 
         var sb = new System.Text.StringBuilder();
         foreach (Bind b in IsGamepad ? gamepadBinds : keyboardBinds)
-            sb.Append(mgr.GetBindingPath(b.action, b.binding)).Append('|');
+            sb.Append(mgr.GetBindingPath(b.action, ResolveBinding(b))).Append('|');
         sb.Append(scheme);
         return sb.ToString();
     }
@@ -228,7 +239,7 @@ public class ControlsSchematic : MonoBehaviour
         {
             var item = new Item { callout = callouts[i] };
 
-            string path = mgr != null ? mgr.GetBindingPath(binds[i].action, binds[i].binding) : "";
+            string path = mgr != null ? mgr.GetBindingPath(binds[i].action, ResolveBinding(binds[i])) : "";
             if (ControlsSchematicLayout.TryGetPosition(path, scheme, out Vector2 n) && TryDiagramToLocal(n, out Vector2 local))
             {
                 item.hasAnchor = true;
