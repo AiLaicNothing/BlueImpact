@@ -26,6 +26,28 @@ public class EnemyBase : MonoBehaviour, IDamageable
         ResetsOnPlayerDeath = resetsOnDeath;
     }
 
+    [Header("Hit Stop (congelar al recibir golpe)")]
+    [Tooltip("Golpe normal (segundos reales). 0 = desactivado.")]
+    [SerializeField] protected float hitStopDuration = 0.05f;
+    [Tooltip("Golpe con el enemigo aturdido (stagger): se siente más fuerte.")]
+    [SerializeField] protected float heavyHitStopDuration = 0.08f;
+    [Tooltip("Golpe que lo mata.")]
+    [SerializeField] protected float killHitStopDuration = 0.12f;
+
+    [Header("Sacudida y vibración al recibir golpe")]
+    [Tooltip("Fuerza de la sacudida de cámara: golpe normal / aturdido / golpe final. 0 = nada.")]
+    [SerializeField] protected float hitShake = 0.15f;
+    [SerializeField] protected float heavyHitShake = 0.3f;
+    [SerializeField] protected float killShake = 0.45f;
+    [Tooltip("Vibración del mando en cada golpe (motor suave, motor fuerte, segundos).")]
+    [SerializeField] protected Vector3 hitRumble = new Vector3(0.15f, 0.3f, 0.08f);
+    [SerializeField] protected Vector3 killRumble = new Vector3(0.4f, 0.6f, 0.15f);
+
+    [Header("Hit Flash (destello al recibir golpe)")]
+    [SerializeField] protected Color hitFlashColor = Color.white;
+    [Tooltip("Segundos reales. 0 = desactivado.")]
+    [SerializeField] protected float hitFlashDuration = 0.08f;
+
     [Header("Stats")]
     [SerializeField] protected EnemyStats stats;
 
@@ -70,6 +92,29 @@ public class EnemyBase : MonoBehaviour, IDamageable
 
     [Header("Stagger")]
     [Min(1f)][SerializeField] protected float staggeredDamageMultiplier = 1.5f;
+    [Tooltip("Duración del aturdimiento en segundos. 0 = usar staggerDuration de EnemyStats.")]
+    [Min(0f)][SerializeField] protected float staggerDurationOverride = 3.5f;
+    [Tooltip("Segundos sin recibir golpes antes de que la barra de stagger empiece a bajar.")]
+    [Min(0f)][SerializeField] protected float staggerDecayDelay = 3f;
+    [Tooltip("Parte de la barra que se vacía por segundo (0.25 = vacía en 4 s). 0 = no baja.")]
+    [Min(0f)][SerializeField] protected float staggerDecayPerSecond = 0.25f;
+
+    [Header("Stagger - Empuje al liberarse")]
+    [Tooltip("Auto = solo bosses. Always = todos los enemigos. Never = desactivado.")]
+    [SerializeField] protected StaggerBreakoutMode staggerBreakout = StaggerBreakoutMode.Auto;
+    [Tooltip("Radio del empuje medido desde el centro del enemigo. Súbelo en bosses grandes.")]
+    [Min(0f)][SerializeField] protected float breakoutRadius = 5f;
+    [Min(0f)][SerializeField] protected float breakoutForce = 14f;
+    [Min(0f)][SerializeField] protected float breakoutLift = 4f;
+    [Tooltip("0 = solo empuja, no hace daño.")]
+    [Min(0f)][SerializeField] protected float breakoutDamage = 0f;
+    [Tooltip("Segundos de aviso (círculo en el suelo) antes del empuje, al final del stagger.")]
+    [Min(0f)][SerializeField] protected float breakoutWarning = 0.5f;
+    [SerializeField] protected Color breakoutColor = new Color(1f, 0.85f, 0.3f, 0.9f);
+    [SerializeField] protected GameObject breakoutVfx;
+    [Min(0f)][SerializeField] protected float breakoutVfxDuration = 2f;
+    [SerializeField] protected AudioClip breakoutSound;
+    [Min(0f)][SerializeField] protected float breakoutShake = 0.8f;
 
     [Header("Patrol")]
     [SerializeField] protected Transform safeZone;
@@ -168,8 +213,45 @@ public class EnemyBase : MonoBehaviour, IDamageable
 
     protected Transform HomePoint => safeZone != null ? safeZone : spawnPos;
 
-    // Bosses can override this so their stagger period cannot be refreshed.
-    protected virtual bool CanExtendStagger => true;
+    // Pegarle durante el stagger NO lo alarga: dura un tiempo fijo y luego el enemigo
+    // recupera su turno (antes se podía mantener aturdido para siempre pegando sin parar).
+    // Una subclase puede devolver true si quiere el comportamiento antiguo.
+    protected virtual bool CanExtendStagger => false;
+
+    // Los bosses lo sobrescriben a true: con staggerBreakout = Auto empujan al jugador al liberarse.
+    protected virtual bool IsBoss => false;
+
+    protected bool UsesStaggerBreakout =>
+        staggerBreakout == StaggerBreakoutMode.Always ||
+        (staggerBreakout == StaggerBreakoutMode.Auto && IsBoss);
+
+    protected float StaggerDuration =>
+        staggerDurationOverride > 0f ? staggerDurationOverride : (stats != null ? stats.staggerDuration : 0f);
+
+    private float lastStaggerBuildTime;
+    private bool vulnerableVisual;   // pedido por la subclase (ventana de castigo de un jefe, etc.)
+    private bool brokenVisualOn;
+
+    /// <summary>
+    /// Muestra el material de "vulnerable" (el mismo del stagger) fuera del stagger:
+    /// ventanas de castigo de jefes, enemigo expuesto tras fallar un ataque...
+    /// </summary>
+    public void SetVulnerableVisual(bool on)
+    {
+        vulnerableVisual = on;
+        RefreshBrokenVisual();
+    }
+
+    // El material se ve si está aturdido O si una subclase lo marcó como vulnerable.
+    private void RefreshBrokenVisual()
+    {
+        bool want = !isDead && (isStaggered || vulnerableVisual);
+        if (want == brokenVisualOn) return;
+
+        brokenVisualOn = want;
+        if (want) AddBrokenMaterial();
+        else RemoveBrokenMaterial();
+    }
 
     // ================================================================
     // UNITY LIFECYCLE
@@ -235,6 +317,20 @@ public class EnemyBase : MonoBehaviour, IDamageable
         if (agent != null && agent.enabled && agent.isOnNavMesh && rb != null) agent.nextPosition = rb.position;
 
         if (isGrounded || !isGroundEnemy) EnableAgentIfNeeded();
+
+        DecayStagger();
+    }
+
+    // La barra de stagger baja sola si el jugador deja de pegarle un rato.
+    private void DecayStagger()
+    {
+        if (stats == null || !stats.hasStagger || isStaggered || isInStaggerCooldown) return;
+        if (currentStaggerBuild <= 0f || staggerDecayPerSecond <= 0f) return;
+        if (Time.time - lastStaggerBuildTime < staggerDecayDelay) return;
+
+        currentStaggerBuild = Mathf.Max(0f, currentStaggerBuild - stats.staggerThreshold * staggerDecayPerSecond * Time.deltaTime);
+
+        if (staggerUI != null) staggerUI.UpdateStaggerhBar(currentStaggerBuild, stats.staggerThreshold);
     }
 
     protected virtual void FixedUpdate()
@@ -433,11 +529,19 @@ public class EnemyBase : MonoBehaviour, IDamageable
         float damage = isStaggered ? baseDamage * staggeredDamageMultiplier : baseDamage;
         currentHp -= damage;
 
+        if (damage > 0f) HitFlash.Flash(gameObject, hitFlashColor, hitFlashDuration);
+
         if (barUI != null) barUI.Show();
         if (healthUI != null) healthUI.UpdateHealthBar(currentHp, stats.maxHp);
 
         if (currentHp <= 0f)
         {
+            if (damage > 0f)
+            {
+                HitStop.Trigger(killHitStopDuration, force: true);
+                CombatFeedback.Shake(killShake);
+                CombatFeedback.Rumble(killRumble.x, killRumble.y, killRumble.z);
+            }
             Die();
             return;
         }
@@ -446,6 +550,13 @@ public class EnemyBase : MonoBehaviour, IDamageable
 
         // Returns true if already staggered OR this hit just triggered stagger.
         bool canUseAttackForces = HandleStagger(info);
+
+        if (damage > 0f)
+        {
+            HitStop.Trigger(canUseAttackForces ? heavyHitStopDuration : hitStopDuration);
+            CombatFeedback.Shake(canUseAttackForces ? heavyHitShake : hitShake);
+            CombatFeedback.Rumble(hitRumble.x, hitRumble.y, hitRumble.z);
+        }
 
         if (!immuneToMovement)
         {
@@ -781,6 +892,7 @@ public class EnemyBase : MonoBehaviour, IDamageable
         }
 
         currentStaggerBuild += info.staggerBuild;
+        if (info.staggerBuild > 0f) lastStaggerBuildTime = Time.time;
         if (currentStaggerBuild < stats.staggerThreshold) return false;
 
         if (audio_Source != null && onStagger != null) audio_Source.PlayOneShot(onStagger);
@@ -796,10 +908,10 @@ public class EnemyBase : MonoBehaviour, IDamageable
 
         isStaggered = true;
         isStunned = true;
-        staggerRemaining = stats.staggerDuration;
+        staggerRemaining = StaggerDuration;
 
         DisableAgent();
-        AddBrokenMaterial();
+        RefreshBrokenVisual();
 
         if (staggerCoroutine != null) StopCoroutine(staggerCoroutine);
         staggerCoroutine = StartCoroutine(StaggerRoutine());
@@ -807,19 +919,29 @@ public class EnemyBase : MonoBehaviour, IDamageable
 
     protected virtual void ExtendStagger()
     {
-        staggerRemaining = Mathf.Max(staggerRemaining, stats.staggerDuration);
+        staggerRemaining = Mathf.Max(staggerRemaining, StaggerDuration);
     }
 
     protected virtual IEnumerator StaggerRoutine()
     {
+        bool breakoutWarned = false;
         while (!isDead && staggerRemaining > 0f)
         {
             staggerRemaining -= Time.deltaTime;
+
+            // Aviso: círculo en el suelo justo antes de liberarse.
+            if (!breakoutWarned && UsesStaggerBreakout && staggerRemaining <= breakoutWarning)
+            {
+                breakoutWarned = true;
+                GroundTelegraph.Circle(transform.position, breakoutRadius, Mathf.Max(0.05f, staggerRemaining), breakoutColor);
+            }
             yield return null;
         }
 
+        if (!isDead && UsesStaggerBreakout) StaggerBreakout();
+
         isStaggered = false;
-        RemoveBrokenMaterial();
+        RefreshBrokenVisual();
         if (stunCoroutine == null) isStunned = false;
 
         isInStaggerCooldown = true;
@@ -832,6 +954,36 @@ public class EnemyBase : MonoBehaviour, IDamageable
         staggerCoroutine = null;
 
         if (staggerUI != null) staggerUI.UpdateStaggerhBar(currentStaggerBuild, stats.staggerThreshold);
+    }
+
+    /// <summary>"Me liberé": empuje radial al jugador cuando termina el stagger.</summary>
+    protected virtual void StaggerBreakout()
+    {
+        CombatFeedback.Shake(breakoutShake);
+        if (breakoutVfx != null) SpawnTimedVfx(breakoutVfx, Vector3.zero, breakoutVfxDuration);
+        if (audio_Source != null && breakoutSound != null) audio_Source.PlayOneShot(breakoutSound);
+
+        if (!HasValidPlayer()) return;
+
+        Vector3 dir = player.transform.position - transform.position;
+        dir.y = 0f;
+        float distance = dir.magnitude;
+        if (distance > breakoutRadius) return;
+
+        dir = distance > 0.01f ? dir / distance : Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        float falloff = breakoutRadius > 0f ? Mathf.Lerp(1f, 0.6f, distance / breakoutRadius) : 1f;
+
+        if (breakoutDamage > 0f)
+        {
+            IDamageable damageable = player.GetComponentInParent<IDamageable>();
+            if (damageable != null)
+            {
+                DamageInfo info = new DamageInfo { damage = breakoutDamage, hitDirection = dir };
+                damageable.TakeDamage(in info);
+            }
+        }
+
+        player.AddMomentum(dir * breakoutForce * falloff + Vector3.up * breakoutLift);
     }
 
     // ================================================================
@@ -1054,3 +1206,5 @@ public class EnemyBase : MonoBehaviour, IDamageable
         this.spawnPos = spawnPos;
     }
 }
+
+public enum StaggerBreakoutMode { Auto, Always, Never }

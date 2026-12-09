@@ -293,6 +293,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d67dfd427d63dbf46805529d8dc3e68f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Boss_ChimeraGolem
+  hitStopDuration: 0.05
+  heavyHitStopDuration: 0.08
+  killHitStopDuration: 0.12
+  hitShake: 0.15
+  heavyHitShake: 0.3
+  killShake: 0.45
+  hitRumble: {x: 0.15, y: 0.3, z: 0.08}
+  killRumble: {x: 0.4, y: 0.6, z: 0.15}
+  hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
+  hitFlashDuration: 0.08
   stats: {fileID: 11400000, guid: ad65e29be745b4a409ea4564ef747375, type: 2}
   immuneToMovement: 1
   enableNormalHitRecoil: 0
@@ -356,10 +366,39 @@ MonoBehaviour:
   flujoHitBoxPos: {x: 0, y: 1.06, z: 2.57}
   flujoMeleeDamage: 40
   flujoImpactRadius: 2.5
-  flujoVfx: {fileID: 3566541862902321816, guid: c99cb984fa59a044dbc0540bea3c527c, type: 3}
+  flujoVfx: {fileID: 7369489829536510262, guid: 4bd0d655db27449439c2708ea1287514, type: 3}
   vfxLifetime: 3
   tackleSpeed: 12
   tackleStopDistance: 1
+  tackleWindup: 0.45
+  tackleDistance: 9
+  tackleHitRadius: 1.6
+  tackleDamage: 12
+  tackleKnockback: 10
+  tackleMissRecovery: 1.2
+  tackleRange: {x: 4, y: 10}
+  punchWarnTime: 0.35
+  flujoKnockback: 12
+  flujoLift: 4
+  eruptionEnabled: 1
+  eruptionRange: 14
+  eruptionChance: 0.35
+  eruptionCount: 3
+  eruptionRadius: 2.2
+  eruptionDelay: 1.1
+  eruptionInterval: 0.4
+  eruptionDamage: 20
+  eruptionLift: 7
+  eruptionCooldown: 1.5
+  eruptionVfx: {fileID: 3566541862902321816, guid: c99cb984fa59a044dbc0540bea3c527c, type: 3}
+  enrageEnabled: 1
+  enrageThreshold: 0.5
+  enrageSpeedMultiplier: 1.3
+  enrageCooldownMultiplier: 0.65
+  enrageExtraFireballs: 2
+  enrageExtraEruptions: 2
+  enrageFlashColor: {r: 1, g: 0.45, b: 0.1, a: 1}
+  telegraphColor: {r: 1, g: 0.35, b: 0.05, a: 0.9}
   animFps: 24
   tackleFrames: 30
   punchFrames: 22
@@ -376,6 +415,9 @@ MonoBehaviour:
   llamaradaDamage: 50
   chargeVfx: {fileID: 0}
   castVfx: {fileID: 0}
+  fireballCount: 1
+  fireballSpread: 14
+  leadTarget: 1
   patrolStopDistance: 0.5
   golemAnim: {fileID: 3611923102724516456}
   moveAnimThreshold: 0.1

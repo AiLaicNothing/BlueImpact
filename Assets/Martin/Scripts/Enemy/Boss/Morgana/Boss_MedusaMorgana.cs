@@ -4,6 +4,8 @@ using UnityEngine;
 
 public class Boss_MedusaMorgana : EnemyBase
 {
+    protected override bool IsBoss => true;
+
     public enum MeteorAreaCenter
     {
         Player,   // la lluvia cae alrededor del jugador
@@ -198,6 +200,44 @@ public class Boss_MedusaMorgana : EnemyBase
     [SerializeField] private SlashWaveConfig swordSlashWave = new SlashWaveConfig();
     [SerializeField] private SlashWaveConfig tailSlashWave = new SlashWaveConfig();
 
+    [Header("Anti-abrazo: onda de choque si el jugador se queda pegado")]
+    [SerializeField] private bool antiHugEnabled = true;
+    [Tooltip("Distancia a la que se considera 'pegado'.")]
+    [SerializeField] private float antiHugRadius = 3.5f;
+    [Tooltip("Segundos seguidos pegado antes de que reaccione.")]
+    [SerializeField] private float antiHugTime = 2f;
+    [SerializeField] private float antiHugCooldown = 7f;
+    [Tooltip("Aviso en el suelo antes de la onda (tiempo para esquivar con dash).")]
+    [SerializeField] private float shockwaveWindup = 0.7f;
+    [SerializeField] private float shockwaveRadius = 5.5f;
+    [SerializeField] private float shockwaveDamage = 15f;
+    [Tooltip("Empuje hacia afuera y hacia arriba.")]
+    [SerializeField] private float shockwaveKnockback = 14f;
+    [SerializeField] private float shockwaveLift = 5f;
+    [SerializeField] private string nameShockwave = "Grito Resonante";
+    [Tooltip("PREFAB opcional: efecto de la onda (anillo, polvo...).")]
+    [SerializeField] private GameObject shockwaveVfx;
+
+    [Header("Coletazo hacia atrás (fase 1)")]
+    [SerializeField] private bool rearSweepEnabled = true;
+    [Tooltip("Ángulo desde el frente a partir del cual el jugador está 'a su espalda'.")]
+    [SerializeField] private float rearAngle = 110f;
+    [Tooltip("Segundos seguidos a su espalda antes del coletazo.")]
+    [SerializeField] private float rearTime = 1.2f;
+    [SerializeField] private float rearCooldown = 5f;
+    [SerializeField] private float rearSweepRadius = 5f;
+    [SerializeField] private float rearSweepWindup = 0.5f;
+    [SerializeField] private float rearSweepDamage = 12f;
+    [SerializeField] private string nameRearSweep = "Coletazo";
+
+    [Header("Elección de ataque según la distancia")]
+    [SerializeField] private bool distanceBasedChoice = true;
+    [Tooltip("Más cerca que esto = cuerpo a cuerpo; más lejos = a distancia.")]
+    [SerializeField] private float closeRange = 5f;
+    [Tooltip("Probabilidad de elegir el ataque adecuado a la distancia (el resto, al azar).")]
+    [Range(0f, 1f)]
+    [SerializeField] private float rangeChoiceChance = 0.8f;
+
     [Header("Gizmos (solo en Scene view)")]
     [SerializeField] private bool showGizmos = true;
     [SerializeField] private Color gizmoArenaColor = Color.magenta;
@@ -238,6 +278,12 @@ public class Boss_MedusaMorgana : EnemyBase
     private const int AttackMeteorShower = 4;
 
     private bool isAttacking;
+    private int currentAttack = AttackNone;
+    private bool inRecovery;
+    private float hugTimer;
+    private float rearTimer;
+    private float nextHugReactionAt;
+    private float nextRearReactionAt;
     private bool canInterrupt = true;
     private bool inPhaseTwo;
     private bool phaseTwoStarted;
@@ -498,6 +544,8 @@ public class Boss_MedusaMorgana : EnemyBase
             CancelAttack();
         }
 
+        if (HandlePositionReactions()) return;
+
         HandleAi();
     }
 
@@ -509,6 +557,7 @@ public class Boss_MedusaMorgana : EnemyBase
 
         inCastBreakStun = false;
         if (brokenVfx != null) brokenVfx.SetActive(false);
+        SetVulnerableVisual(false);
 
         if (activeBorderVfx != null) Destroy(activeBorderVfx);
 
@@ -580,6 +629,7 @@ public class Boss_MedusaMorgana : EnemyBase
 
         int choice = ChooseAttack();
         lastAttack = choice;
+        currentAttack = choice;
 
         // Solo Climax necesita el centro de la arena. Los demas se lanzan donde este,
         // asi el jugador no se pasa el combate persiguiendo al boss hasta el centro.
@@ -618,8 +668,13 @@ public class Boss_MedusaMorgana : EnemyBase
 
     private int ChooseAttack()
     {
+        bool close = HasValidPlayer() && FlatDistanceToPlayer() <= closeRange;
+        bool useRange = distanceBasedChoice && Random.value < rangeChoiceChance;
+
         if (!inPhaseTwo)
         {
+            // Cerca: cuerpo a cuerpo. Lejos: lásers. (Antes era 50/50 sin mirar la distancia.)
+            if (useRange) return close ? AttackPartTitura : AttackResonancia;
             return Random.value < 0.5f ? AttackResonancia : AttackPartTitura;
         }
 
@@ -633,6 +688,9 @@ public class Boss_MedusaMorgana : EnemyBase
 
         // No repite el mismo ataque dos veces seguidas
         if (pool.Count > 1) pool.Remove(lastAttack);
+
+        // Cerca en fase 2: la lluvia de meteoritos (cae sobre el jugador) castiga quedarse pegado.
+        if (useRange && close && pool.Contains(AttackMeteorShower)) return AttackMeteorShower;
 
         return pool[Random.Range(0, pool.Count)];
     }
@@ -651,6 +709,9 @@ public class Boss_MedusaMorgana : EnemyBase
 
         attackRoutine = null;
         isAttacking = false;
+        currentAttack = AttackNone;
+        inRecovery = false;
+        SetVulnerableVisual(false);
         nextAttackTime = Time.time + pauseBetweenAttacks;
     }
 
@@ -694,6 +755,9 @@ public class Boss_MedusaMorgana : EnemyBase
         if (telegraph != null) telegraph.CancelAll();
 
         isAttacking = false;
+        currentAttack = AttackNone;
+        inRecovery = false;
+        if (!inCastBreakStun) SetVulnerableVisual(false);
         nextAttackTime = Time.time + pauseBetweenAttacks;
     }
 
@@ -762,6 +826,7 @@ public class Boss_MedusaMorgana : EnemyBase
         }
 
         if (brokenVfx != null) brokenVfx.SetActive(true);
+        SetVulnerableVisual(true);
 
         if (!string.IsNullOrEmpty(castBreakTrigger)) Trigger(castBreakTrigger);
 
@@ -769,6 +834,7 @@ public class Boss_MedusaMorgana : EnemyBase
 
         inCastBreakStun = false;
         if (brokenVfx != null) brokenVfx.SetActive(false);
+        SetVulnerableVisual(false);
 
         if (isDead) yield break;
 
@@ -787,7 +853,169 @@ public class Boss_MedusaMorgana : EnemyBase
 
         PlayIdle(0.15f);
 
+        // Ventana para pegarle: aquí no reacciona a que el jugador esté pegado.
+        inRecovery = true;
+        SetVulnerableVisual(true);
         yield return new WaitForSeconds(duration);
+        SetVulnerableVisual(false);
+        inRecovery = false;
+    }
+
+    // ---------- REACCIONES A LA POSICIÓN DEL JUGADOR ----------
+    // Evitan que el combate se gane pegándose a ella y girando a su alrededor.
+
+    private float FlatDistanceToPlayer()
+    {
+        if (!HasValidPlayer()) return float.MaxValue;
+
+        Vector3 d = player.transform.position - transform.position;
+        d.y = 0f;
+        return d.magnitude;
+    }
+
+    private bool PlayerIsBehind()
+    {
+        return Vector3.Angle(transform.forward, FlatDirToPlayer()) > rearAngle;
+    }
+
+    // true si lanzó una reacción este frame (entonces no se elige otro ataque).
+    private bool HandlePositionReactions()
+    {
+        if (inCinematic || IsStaggered || inCastBreakStun || !HasValidPlayer())
+        {
+            hugTimer = 0f;
+            rearTimer = 0f;
+            return false;
+        }
+
+        float dist = FlatDistanceToPlayer();
+        float dt = Time.deltaTime;
+
+        bool hugging = dist <= antiHugRadius;
+        bool behind = dist <= rearSweepRadius && PlayerIsBehind();
+
+        // Al alejarse baja el doble de rápido: entrar y salir no se castiga, quedarse sí.
+        hugTimer = hugging ? hugTimer + dt : Mathf.Max(0f, hugTimer - dt * 2f);
+        rearTimer = behind ? rearTimer + dt : 0f;
+
+        // Nunca durante su ventana de recuperación (es el momento de castigarla)
+        // ni mientras se puede romper un casteo (esa mecánica premia pegarle).
+        if (inRecovery || castWindowOpen) return false;
+
+        bool idle = !isAttacking;
+        bool inMelee = isAttacking && currentAttack == AttackPartTitura;
+        bool inRanged = isAttacking && (currentAttack == AttackResonancia || currentAttack == AttackMeteorBeam);
+
+        // Coletazo: solo fase 1 (el modelo de fase 2 no tiene animación de cola).
+        if (rearSweepEnabled && !inPhaseTwo && rearTimer >= rearTime && Time.time >= nextRearReactionAt && (idle || inMelee))
+        {
+            StartPositionReaction(RearSweep());
+            return true;
+        }
+
+        // Onda de choque: entre ataques o durante lásers/rayo (cuando estar pegado es zona segura).
+        if (antiHugEnabled && hugTimer >= antiHugTime && Time.time >= nextHugReactionAt && (idle || inRanged))
+        {
+            StartPositionReaction(Shockwave());
+            return true;
+        }
+
+        return false;
+    }
+
+    private void StartPositionReaction(IEnumerator routine)
+    {
+        if (isAttacking) CancelAttack();
+
+        hugTimer = 0f;
+        rearTimer = 0f;
+        isAttacking = true;
+        canInterrupt = true;
+        attackRoutine = StartCoroutine(ReactionWrapper(routine));
+    }
+
+    private IEnumerator ReactionWrapper(IEnumerator routine)
+    {
+        yield return routine;
+        EndAttack();
+    }
+
+    private IEnumerator Shockwave()
+    {
+        nextHugReactionAt = Time.time + antiHugCooldown;
+        currentAttackName = nameShockwave;
+        SetMoving(false);
+        Debug.Log("[Morgana] Onda de choque (jugador pegado)");
+
+        Trigger(ParamScream);
+        if (bossAudio != null) bossAudio.PlayIntroScream();
+
+        // Aviso en el suelo: el círculo que va a golpear
+        if (telegraph != null)
+            telegraph.StartTelegraph(() => BossAttackTelegraph.Circle(transform.position, shockwaveRadius), shockwaveWindup);
+
+        yield return new WaitForSeconds(shockwaveWindup);
+
+        if (telegraph != null) telegraph.OnHit();
+        if (shockwaveVfx != null)
+        {
+            GameObject vfx = Instantiate(shockwaveVfx, transform.position, Quaternion.identity);
+            Destroy(vfx, 4f);
+        }
+
+        CombatFeedback.Shake(0.5f);
+
+        if (HasValidPlayer() && FlatDistanceToPlayer() <= shockwaveRadius)
+        {
+            Vector3 dir = FlatDirToPlayer();
+            DamagePlayer(shockwaveDamage, dir);
+            player.AddMomentum(dir * shockwaveKnockback + Vector3.up * shockwaveLift);
+        }
+
+        // Pausa corta tras la onda (también es momento para acercarse de nuevo)
+        yield return Recover(1f);
+    }
+
+    private IEnumerator RearSweep()
+    {
+        nextRearReactionAt = Time.time + rearCooldown;
+        currentAttackName = nameRearSweep;
+        SetMoving(false);
+        Debug.Log("[Morgana] Coletazo hacia atrás (jugador a su espalda)");
+
+        if (telegraph != null)
+            telegraph.StartTelegraph(() => BossAttackTelegraph.Circle(transform.position, rearSweepRadius), rearSweepWindup);
+
+        // Gira hacia el jugador mientras avisa
+        float t = 0f;
+        while (t < rearSweepWindup)
+        {
+            FaceTargetAtSpeed(540f);
+            t += Time.deltaTime;
+            yield return null;
+        }
+
+        Trigger(ParamAttackTail);
+        if (bossAudio != null) bossAudio.PlaySwing(false);
+        if (telegraph != null) telegraph.SetTrail(false, true);
+
+        // Golpea en el momento del barrido de la cola, en todo el círculo
+        yield return new WaitForSeconds(FramesToSeconds(tailActiveStartFrame));
+
+        if (telegraph != null) telegraph.OnHit();
+
+        if (HasValidPlayer() && FlatDistanceToPlayer() <= rearSweepRadius)
+        {
+            Vector3 dir = FlatDirToPlayer();
+            DamagePlayer(rearSweepDamage, dir);
+            player.AddMomentum(dir * shockwaveKnockback * 0.6f + Vector3.up * shockwaveLift * 0.5f);
+            if (bossAudio != null) bossAudio.PlayMeleeHit(player.transform.position);
+        }
+
+        yield return new WaitForSeconds(FramesToSeconds(Mathf.Max(0, tailActiveEndFrame - tailActiveStartFrame)));
+        if (telegraph != null) telegraph.SetTrail(false, false);
+
+        yield return Recover(0.8f);
     }
 
     // ---------- INTRO Y CAMBIO DE FASE ----------

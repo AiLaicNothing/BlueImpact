@@ -64,6 +64,13 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
              "Al terminar vuelve la música de la zona.")]
     [SerializeField] private Soundtrack ambushTrack;
 
+    [Header("Cámara lenta al vencer al último enemigo")]
+    [SerializeField] private bool slowMotionOnClear = true;
+    [Tooltip("Velocidad del juego (0.3 = 30%).")]
+    [SerializeField, Range(0.05f, 1f)] private float slowMotionScale = 0.3f;
+    [Tooltip("Segundos reales en cámara lenta (luego vuelve suave).")]
+    [SerializeField] private float slowMotionDuration = 0.6f;
+
     [Header("Reward")]
     [SerializeField] private bool hasReward;
     [SerializeField] private GameObject reward;
@@ -313,6 +320,8 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
         }
 
         Debug.Log("[AmbushEvent] All enemies defeated.");
+
+        if (slowMotionOnClear) SlowMotion.Trigger(slowMotionScale, slowMotionDuration);
 
         EndAmbushMusic();
 

@@ -296,6 +296,10 @@ public class LockOnTarget : MonoBehaviour
 
     private Vector3 GetTargetPoint(Transform target)
     {
+        // Si el enemigo tiene un LockOnPoint (pecho de un boss alto), se apunta ahí.
+        Transform lockPoint = GetLockPoint(target);
+        if (lockPoint != null) return lockPoint.position;
+
         return target.position +
                Vector3.up * targetAimHeight +
                new Vector3(
@@ -423,19 +427,73 @@ public class LockOnTarget : MonoBehaviour
     // TARGET DETECTION
     // =========================
 
+    // Un enemigo con varios colliders (brazos, cola, cabeza de un boss) debe contar como
+    // UN solo objetivo. Antes se devolvía el primer padre con tag Enemy, así que cada parte
+    // del cuerpo con ese tag era un objetivo distinto y el lock saltaba entre ellas.
     private Transform FindEnemyRoot(Transform hitTransform)
     {
+        if (hitTransform == null) return null;
+
+        // 1) El dueño real: el EnemyBase más cercano hacia arriba (cubre jefes y enemigos normales).
+        EnemyBase owner = hitTransform.GetComponentInParent<EnemyBase>();
+        if (owner != null && IsTaggedEnemyOrHasTaggedChild(hitTransform, owner.transform))
+            return owner.transform;
+
+        // 2) Sin EnemyBase (objetos destructibles, etc.): el padre con tag Enemy MÁS ALTO.
+        Transform found = null;
         Transform current = hitTransform;
 
         while (current != null)
         {
             if (current.CompareTag(enemyTag))
-                return current;
+                found = current;
 
             current = current.parent;
         }
 
-        return null;
+        return found;
+    }
+
+    // Solo cuenta si el collider (o algún padre hasta el dueño) tiene el tag Enemy:
+    // así se respeta el criterio original de qué es apuntable.
+    private bool IsTaggedEnemyOrHasTaggedChild(Transform hit, Transform owner)
+    {
+        Transform current = hit;
+        while (current != null)
+        {
+            if (current.CompareTag(enemyTag)) return true;
+            if (current == owner) break;
+            current = current.parent;
+        }
+        return false;
+    }
+
+    // Punto de mira personalizado (LockOnPoint) por enemigo, cacheado.
+    private readonly Dictionary<Transform, Transform> lockPointCache = new();
+
+    private Transform GetLockPoint(Transform target)
+    {
+        if (target == null) return null;
+
+        if (!lockPointCache.TryGetValue(target, out Transform point))
+        {
+            LockOnPoint lp = target.GetComponentInChildren<LockOnPoint>(true);
+            point = lp != null ? lp.transform : null;
+            lockPointCache[target] = point;
+        }
+
+        // Puede estar en un modelo de fase desactivado: entonces usar otro activo si hay.
+        if (point != null && !point.gameObject.activeInHierarchy)
+        {
+            foreach (LockOnPoint lp in target.GetComponentsInChildren<LockOnPoint>(false))
+            {
+                point = lp.transform;
+                lockPointCache[target] = point;
+                break;
+            }
+        }
+
+        return point != null && point.gameObject.activeInHierarchy ? point : null;
     }
 
     private List<Transform> GetValidTargets()

@@ -1544,6 +1544,26 @@ public class PlayerControl : Controller, IDamageable
 
     public bool IsInvulnerable => Time.time < invulnerableUntil;
 
+    [Header("Hit Stop (congelar al recibir golpe)")]
+    [Tooltip("Segundos reales que se congela el juego cuando el jugador recibe daño. 0 = desactivado.")]
+    [SerializeField] private float hurtHitStopDuration = 0.08f;
+
+    [Header("Hit Flash (destello al recibir daño)")]
+    [SerializeField] private Color hurtFlashColor = new Color(1f, 0.35f, 0.35f, 1f);
+    [Tooltip("Segundos reales. 0 = desactivado.")]
+    [SerializeField] private float hurtFlashDuration = 0.1f;
+
+    [Header("Sacudida y vibración al recibir daño")]
+    [SerializeField] private float hurtShake = 0.6f;
+    [Tooltip("Motor suave, motor fuerte, segundos.")]
+    [SerializeField] private Vector3 hurtRumble = new Vector3(0.5f, 0.8f, 0.18f);
+
+    [Header("Invulnerabilidad tras recibir daño")]
+    [Tooltip("Segundos sin poder recibir otro golpe después de uno. 0 = desactivado.")]
+    [SerializeField] private float hurtInvulnerability = 0.5f;
+    [Tooltip("Parpadear mientras dura la invulnerabilidad.")]
+    [SerializeField] private bool blinkWhileInvulnerable = true;
+
     //--> Never shortens an invulnerability that is already running
     public void GrantInvulnerability(float duration)
     {
@@ -1559,6 +1579,22 @@ public class PlayerControl : Controller, IDamageable
         if (IsInvulnerable) return;
 
         stats.ConsumeStat(StatsType.Health, (int)info.damage);
+
+        // Recibir daño siempre se nota (force: no lo salta el intervalo mínimo).
+        if (info.damage > 0f)
+        {
+            HitStop.Trigger(hurtHitStopDuration, force: true);
+            HitFlash.Flash(gameObject, hurtFlashColor, hurtFlashDuration);
+            CombatFeedback.Shake(hurtShake);
+            CombatFeedback.Rumble(hurtRumble.x, hurtRumble.y, hurtRumble.z);
+
+            // Un respiro tras cada golpe: evita recibir varios seguidos (injusto).
+            if (!stats.IsDead() && hurtInvulnerability > 0f)
+            {
+                GrantInvulnerability(hurtInvulnerability);
+                if (blinkWhileInvulnerable) HurtBlink.Blink(gameObject, hurtInvulnerability);
+            }
+        }
 
         Anim.SetTrigger("Attacked");
         // 🔊 Sonido de recibir daño
@@ -1582,6 +1618,9 @@ public class PlayerControl : Controller, IDamageable
     private void OnDead()
     {
         isDead = true;  // ✅ SETEAR PRIMERO
+
+        // Que no quede parpadeando (o invisible) durante la pantalla de muerte.
+        if (TryGetComponent(out HurtBlink blink)) blink.Stop();
 
         Debug.Log("💀 Player muere");
 
@@ -1708,6 +1747,15 @@ public class PlayerControl : Controller, IDamageable
     public override bool IsGrounded()
     {
         return (currentState == ControllerState.Grounded || currentState == ControllerState.Sliding);
+    }
+
+    /// <summary>
+    /// Empuje externo (onda de choque de un boss, explosiones...). En coordenadas de mundo.
+    /// </summary>
+    public void AddMomentum(Vector3 worldMomentum)
+    {
+        if (isDead) return;
+        momentum += useLocalMomentum ? (Vector3)(tr.worldToLocalMatrix * worldMomentum) : worldMomentum;
     }
 
     public Vector3 GetMomentum()

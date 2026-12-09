@@ -4,6 +4,8 @@ using UnityEngine;
 
 public class Boss_ChimeraGolem : EnemyBase
 {
+    protected override bool IsBoss => true;
+
     private enum NormalAttack { None, GolpeCisDesatado, LlamaradaCar, GolpeContraSuelo, CampoMarchito }
 
     [Header("Detección (misma regla que el Lava Golem)")]

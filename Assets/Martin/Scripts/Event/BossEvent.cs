@@ -58,6 +58,12 @@ public class BossEvent : MonoBehaviour
 
     private Vector3 doorClosedLocalPos;
 
+    [Header("Cámara lenta al morir el boss")]
+    [SerializeField] private bool slowMotionOnDeath = true;
+    [SerializeField, Range(0.05f, 1f)] private float slowMotionScale = 0.2f;
+    [Tooltip("Segundos reales en cámara lenta (luego vuelve suave).")]
+    [SerializeField] private float slowMotionDuration = 1.2f;
+
     [Header("End Event")]
     // Evento final: cadenas, descenso del cristal y los tres finales.
     // Si lo dejas vacio, al morir el boss se reproduce la cinematica generica y va al menu.
@@ -405,6 +411,8 @@ public class BossEvent : MonoBehaviour
     {
         // A partir de aqui ya no se debe poder resetear el evento
         eventComplete = true;
+
+        if (slowMotionOnDeath) SlowMotion.Trigger(slowMotionScale, slowMotionDuration, 0.5f);
 
         // Si muere en pleno Climax, sus invocados no deben atacar durante el final
         ClearBossLeftovers();
