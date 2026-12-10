@@ -42,7 +42,8 @@ public class IntroFallCinematic : MonoBehaviour
     [Header("Camera (X Camera)")]
     [Tooltip("Cinemachine camera that films the fall. Hold Until Released is forced on.")]
     [SerializeField] private CameraRequest introCamera;
-    [Tooltip("Make the intro camera look at the player while it falls.")]
+    [Tooltip("Make the intro camera look at the player while it falls " +
+             "(only if the camera request doesn't set its own Look At Player).")]
     [SerializeField] private bool lookAtPlayer = true;
     [Tooltip("Wait for the camera to reach the gameplay camera before the dialogue.")]
     [SerializeField, Min(0f)] private float delayAfterCameraReturn = 0.6f;
@@ -63,6 +64,13 @@ public class IntroFallCinematic : MonoBehaviour
     [Tooltip("Optional. Exact point the player falls from (e.g. a diagonal fall). " +
              "Empty = straight above the landing point at Fall Height.")]
     [SerializeField] private Transform fallFrom;
+    [Tooltip("Layers the player can land on. Triggers are always ignored.")]
+    [SerializeField] private LayerMask groundMask = ~0;
+    [Tooltip("How far below the spawn point to look for the ground.")]
+    [SerializeField, Min(1f)] private float groundSearchDistance = 50f;
+    [Tooltip("Extra height of the player's pivot above the ground when landing. " +
+             "0 = pivot on the ground (the player prefabs have the pivot at the feet).")]
+    [SerializeField] private float landingHeightOffset = 0f;
     [SerializeField, Min(0.05f)] private float fallDuration = 1.2f;
     [Tooltip("0 = top, 1 = ground. Default eases in like gravity.")]
     [SerializeField]
@@ -103,7 +111,6 @@ public class IntroFallCinematic : MonoBehaviour
     [Tooltip("Edit-mode preview: put this where the player spawns (same position as the spawn point). " +
              "The landing point is found by a raycast down to the ground.")]
     [SerializeField] private Transform previewSpawnPoint;
-    [SerializeField] private LayerMask previewGroundMask = ~0;
     [Tooltip("Marks on the path every N seconds of the fall, to see the speed along the curve.")]
     [SerializeField, Min(0.02f)] private float gizmoTimeStep = 0.1f;
 
@@ -204,7 +211,9 @@ public class IntroFallCinematic : MonoBehaviour
         SetCutsceneMode(true);
         onCinematicStarted?.Invoke();
 
-        landingPosition = player.transform.position;
+        // Don't trust the spawn height: the spawn point can be above the floor and
+        // PlayerControl only snaps to the ground when it thinks it's airborne.
+        landingPosition = FindLandingPosition(player.transform.position);
         fallStartPosition = GetFallStart(landingPosition);
         hasFallPath = true;
 
@@ -296,6 +305,44 @@ public class IntroFallCinematic : MonoBehaviour
         SetPlayerPosition(landingPosition);
     }
 
+    // Ground under `from` (nearest non-trigger collider that isn't the player),
+    // with the player's pivot (at the feet) placed on it.
+    private Vector3 FindLandingPosition(Vector3 from)
+    {
+        Vector3 origin = from + Vector3.up * 1f;
+        RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, groundSearchDistance + 1f,
+            groundMask, QueryTriggerInteraction.Ignore);
+
+        bool found = false;
+        RaycastHit ground = default;
+
+        foreach (RaycastHit hit in hits)
+        {
+            if (player != null && hit.collider.transform.IsChildOf(player.transform)) continue;
+            if (found && hit.distance >= ground.distance) continue;
+
+            ground = hit;
+            found = true;
+        }
+
+        if (!found)
+        {
+            Debug.LogWarning($"[IntroFallCinematic] No ground found under {from} " +
+                             $"(Ground Mask / Ground Search Distance). Landing at the spawn position.", this);
+            return from;
+        }
+
+        Vector3 landing = new(from.x, ground.point.y + landingHeightOffset, from.z);
+
+        if (debug)
+        {
+            Debug.Log($"[IntroFallCinematic] Spawn {from} -> ground '{ground.collider.name}' at {ground.point} " +
+                      $"(spawn was {from.y - landing.y:0.###} m above the landing height).", this);
+        }
+
+        return landing;
+    }
+
     private Vector3 GetFallStart(Vector3 landing)
     {
         return fallFrom != null ? fallFrom.position : landing + Vector3.up * fallHeight;
@@ -352,10 +399,10 @@ public class IntroFallCinematic : MonoBehaviour
             end = previewSpawnPoint.position;
 
             // Same idea as the player snapping to the ground when locked.
-            if (Physics.Raycast(end + Vector3.up * 1f, Vector3.down, out RaycastHit hit, 50f,
-                    previewGroundMask, QueryTriggerInteraction.Ignore))
+            if (Physics.Raycast(end + Vector3.up * 1f, Vector3.down, out RaycastHit hit, groundSearchDistance + 1f,
+                    groundMask, QueryTriggerInteraction.Ignore))
             {
-                end = hit.point;
+                end = new Vector3(end.x, hit.point.y + landingHeightOffset, end.z);
             }
 
             start = GetFallStart(end);
@@ -524,7 +571,10 @@ public class IntroFallCinematic : MonoBehaviour
             return;
         }
 
-        if (lookAtPlayer) activeCamera.lookAtTarget = player.transform;
+        if (lookAtPlayer && activeCamera.lookAtPlayer == CameraPlayerTarget.None)
+        {
+            activeCamera.lookAtTarget = player.transform;
+        }
 
         CinematicUtils.PlayCamera(activeCamera);
     }
@@ -629,4 +679,3 @@ public class IntroFallCinematic : MonoBehaviour
         // Not saved: an interrupted intro plays again next time.
     }
 }
-

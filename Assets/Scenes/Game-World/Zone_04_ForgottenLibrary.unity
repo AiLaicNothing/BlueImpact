@@ -6265,6 +6265,9 @@ MonoBehaviour:
   doorCloseShake: 0.6
   doorOpenShake: 0.25
   ambushTrack: {fileID: 0}
+  slowMotionOnClear: 1
+  slowMotionScale: 0.3
+  slowMotionDuration: 0.6
   hasReward: 1
   reward: {fileID: 606680421}
   rewardShowDuration: 1.5
@@ -6277,6 +6280,8 @@ MonoBehaviour:
     inactivePriority: -100
     followTarget: {fileID: 0}
     lookAtTarget: {fileID: 0}
+    followPlayer: 0
+    lookAtPlayer: 0
     overrideBlendIn: 1
     blendIn:
       Style: 1
@@ -6311,6 +6316,8 @@ MonoBehaviour:
     inactivePriority: -100
     followTarget: {fileID: 0}
     lookAtTarget: {fileID: 606680420}
+    followPlayer: 0
+    lookAtPlayer: 0
     overrideBlendIn: 1
     blendIn:
       Style: 1
@@ -42482,6 +42489,8 @@ MonoBehaviour:
     inactivePriority: -100
     followTarget: {fileID: 0}
     lookAtTarget: {fileID: 0}
+    followPlayer: 0
+    lookAtPlayer: 0
     overrideBlendIn: 1
     blendIn:
       Style: 0
@@ -475799,6 +475808,10 @@ PrefabInstance:
       propertyPath: dialogueAsset
       value: 
       objectReference: {fileID: 11400000, guid: aa917834389f16b428db51c2e0a941d6, type: 2}
+    - target: {fileID: 604483296555623856, guid: 89e6c2c8ce26cb6478220b990d0d62e6, type: 3}
+      propertyPath: faceCamera.lookAtPlayer
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 1213103471972528303, guid: 89e6c2c8ce26cb6478220b990d0d62e6, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0.099975586
@@ -475846,13 +475859,34 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3432781145307129608, guid: 89e6c2c8ce26cb6478220b990d0d62e6, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1327466309}
   m_SourcePrefab: {fileID: 100100000, guid: 89e6c2c8ce26cb6478220b990d0d62e6, type: 3}
 --- !u!4 &1327466307 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1213103471972528303, guid: 89e6c2c8ce26cb6478220b990d0d62e6, type: 3}
   m_PrefabInstance: {fileID: 1327466306}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1327466308 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3432781145307129608, guid: 89e6c2c8ce26cb6478220b990d0d62e6, type: 3}
+  m_PrefabInstance: {fileID: 1327466306}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1327466309
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1327466308}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e8b78ac948f05a46a6d8339a503172b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineHardLookAt
+  LookAtOffset: {x: 0, y: 0, z: 0}
 --- !u!4 &1331731928 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8655881981607088540, guid: a6a67d4291644134582682f3cff90366, type: 3}
@@ -481983,6 +482017,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1362915198}
   - component: {fileID: 1362915200}
+  - component: {fileID: 1362915201}
   - component: {fileID: 1362915199}
   m_Layer: 0
   m_Name: Cam_Descend
@@ -481999,7 +482034,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1362915197}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.258819, y: 0, z: 0, w: 0.9659259}
+  m_LocalRotation: {x: 0.37107614, y: 0.004879848, z: 0.001950053, w: -0.9285876}
   m_LocalPosition: {x: 0.17978533, y: 5.730133, z: -17.105228}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -482063,6 +482098,19 @@ MonoBehaviour:
       BarrelClipping: 0.25
       Anamorphism: 0
   BlendHint: 0
+--- !u!114 &1362915201
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1362915197}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e8b78ac948f05a46a6d8339a503172b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineHardLookAt
+  LookAtOffset: {x: 0, y: 0, z: 0}
 --- !u!43 &1367351421
 Mesh:
   m_ObjectHideFlags: 0
@@ -732622,6 +732670,8 @@ MonoBehaviour:
     inactivePriority: -100
     followTarget: {fileID: 0}
     lookAtTarget: {fileID: 0}
+    followPlayer: 0
+    lookAtPlayer: 0
     overrideBlendIn: 1
     blendIn:
       Style: 1
@@ -739450,6 +739500,8 @@ MonoBehaviour:
     inactivePriority: -100
     followTarget: {fileID: 0}
     lookAtTarget: {fileID: 0}
+    followPlayer: 0
+    lookAtPlayer: 0
     overrideBlendIn: 1
     blendIn:
       Style: 1
@@ -739483,6 +739535,8 @@ MonoBehaviour:
     inactivePriority: -100
     followTarget: {fileID: 961573971241832707}
     lookAtTarget: {fileID: 961573971241832707}
+    followPlayer: 0
+    lookAtPlayer: 0
     overrideBlendIn: 1
     blendIn:
       Style: 0
@@ -743679,6 +743733,8 @@ MonoBehaviour:
     inactivePriority: 0
     followTarget: {fileID: 0}
     lookAtTarget: {fileID: 0}
+    followPlayer: 0
+    lookAtPlayer: 0
     overrideBlendIn: 1
     blendIn:
       Style: 1
@@ -743708,6 +743764,9 @@ MonoBehaviour:
   doorTransform: {fileID: 1711062732}
   posY: 6
   doorSpeed: 1.5
+  slowMotionOnDeath: 1
+  slowMotionScale: 0.2
+  slowMotionDuration: 1.2
   blueImpactEvent: {fileID: 3395465560676951390}
   pauseAfterBossDeath: 2
   secretUI: {fileID: 0}
@@ -743721,6 +743780,8 @@ MonoBehaviour:
     inactivePriority: -100
     followTarget: {fileID: 0}
     lookAtTarget: {fileID: 0}
+    followPlayer: 0
+    lookAtPlayer: 0
     overrideBlendIn: 1
     blendIn:
       Style: 1
@@ -743754,6 +743815,8 @@ MonoBehaviour:
     inactivePriority: -100
     followTarget: {fileID: 0}
     lookAtTarget: {fileID: 0}
+    followPlayer: 0
+    lookAtPlayer: 0
     overrideBlendIn: 1
     blendIn:
       Style: 1
@@ -743787,6 +743850,8 @@ MonoBehaviour:
     inactivePriority: -100
     followTarget: {fileID: 0}
     lookAtTarget: {fileID: 0}
+    followPlayer: 0
+    lookAtPlayer: 0
     overrideBlendIn: 1
     blendIn:
       Style: 1

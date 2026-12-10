@@ -113,6 +113,8 @@ public static class CinematicUtils
             inactivePriority = src.inactivePriority,
             followTarget = src.followTarget,
             lookAtTarget = src.lookAtTarget,
+            followPlayer = src.followPlayer,
+            lookAtPlayer = src.lookAtPlayer,
             overrideBlendIn = src.overrideBlendIn,
             blendIn = src.blendIn,
             overrideBlendOut = src.overrideBlendOut,
@@ -158,4 +160,3 @@ public static class CinematicUtils
         else if (CameraEventSystem.Instance != null) CameraEventSystem.Instance.Release(r);
     }
 }
-

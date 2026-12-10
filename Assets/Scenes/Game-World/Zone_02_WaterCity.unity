@@ -26411,7 +26411,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 0
   m_CookingOptions: 30
-  m_Mesh: {fileID: 2081611166}
+  m_Mesh: {fileID: 1500065107}
 --- !u!33 &403377780
 MeshFilter:
   m_ObjectHideFlags: 10
@@ -30430,6 +30430,8 @@ MonoBehaviour:
     inactivePriority: 0
     followTarget: {fileID: 0}
     lookAtTarget: {fileID: 0}
+    followPlayer: 0
+    lookAtPlayer: 0
     overrideBlendIn: 1
     blendIn:
       Style: 1
@@ -40771,6 +40773,10 @@ PrefabInstance:
       propertyPath: dialogueAsset
       value: 
       objectReference: {fileID: 11400000, guid: 44da551d105a9a34c85711bec1d450c7, type: 2}
+    - target: {fileID: 604483296555623856, guid: 89e6c2c8ce26cb6478220b990d0d62e6, type: 3}
+      propertyPath: faceCamera.lookAtPlayer
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 1213103471972528303, guid: 89e6c2c8ce26cb6478220b990d0d62e6, type: 3}
       propertyPath: m_LocalPosition.x
       value: 777.09
@@ -40830,8 +40836,29 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3432781145307129608, guid: 89e6c2c8ce26cb6478220b990d0d62e6, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 634493115}
   m_SourcePrefab: {fileID: 100100000, guid: 89e6c2c8ce26cb6478220b990d0d62e6, type: 3}
+--- !u!1 &634493114 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3432781145307129608, guid: 89e6c2c8ce26cb6478220b990d0d62e6, type: 3}
+  m_PrefabInstance: {fileID: 634493113}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &634493115
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 634493114}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e8b78ac948f05a46a6d8339a503172b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineHardLookAt
+  LookAtOffset: {x: 0, y: 0, z: 0}
 --- !u!1 &636993201
 GameObject:
   m_ObjectHideFlags: 0

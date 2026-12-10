@@ -39,7 +39,7 @@ public class CameraDirector : MonoBehaviour
     {
         if (cam == null) return;
 
-        if (registry.TryGetValue(id, out var existing) &&existing != null &&
+        if (registry.TryGetValue(id, out var existing) && existing != null &&
             existing != cam)
         {
             Debug.LogWarning($"[CameraDirector] Duplicate Camera ID {id}: " +
@@ -128,7 +128,7 @@ public class CameraDirector : MonoBehaviour
         }
     }
 
-    public void RegisterPlayerCamera( CinemachineCamera cam)
+    public void RegisterPlayerCamera(CinemachineCamera cam)
     {
         gameplayCamera = cam;
 
@@ -194,14 +194,23 @@ public class CameraDirector : MonoBehaviour
 
         ApplyPlayerState(request, true);
 
-        if (request.followTarget != null)
+        Transform follow = ResolveTarget(request.followPlayer, request.followTarget);
+        Transform lookAt = ResolveTarget(request.lookAtPlayer, request.lookAtTarget);
+
+        if (follow != null)
         {
-            cam.Follow = request.followTarget;
+            cam.Follow = follow;
         }
 
-        if (request.lookAtTarget != null)
+        if (lookAt != null)
         {
-            cam.LookAt = request.lookAtTarget;
+            cam.LookAt = lookAt;
+        }
+
+        if (debug)
+        {
+            Debug.Log($"[CameraDirector] Play '{cam.name}' Follow: {(cam.Follow != null ? cam.Follow.name : "none")} " +
+                      $"LookAt: {(cam.LookAt != null ? cam.LookAt.name : "none")}", cam);
         }
 
         // Transition IN
@@ -252,6 +261,25 @@ public class CameraDirector : MonoBehaviour
         currentCamera = null;
         activeRequest = null;
         activeRoutine = null;
+    }
+
+    // Player targets are resolved now, because the player lives in another scene
+    // and only exists after spawning.
+    private Transform ResolveTarget(CameraPlayerTarget playerTarget, Transform fallback)
+    {
+        if (playerTarget == CameraPlayerTarget.None) return fallback;
+
+        PlayerControl player = playerControl != null ? playerControl : CinematicUtils.FindPlayer();
+
+        if (player == null)
+        {
+            Debug.LogWarning("[CameraDirector] The request targets the player, but no player is spawned.");
+            return fallback;
+        }
+
+        return playerTarget == CameraPlayerTarget.PlayerHead
+            ? CinematicUtils.GetHead(player)
+            : player.transform;
     }
 
     private void HandleRelease(CameraRequest request)

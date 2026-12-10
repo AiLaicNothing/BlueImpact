@@ -316,6 +316,10 @@ public class DialogueSystem : MonoBehaviour
 
         request.followTarget = t;
         request.lookAtTarget = t;
+
+        // The line's choice wins over the request's own player targets.
+        request.followPlayer = CameraPlayerTarget.None;
+        request.lookAtPlayer = CameraPlayerTarget.None;
     }
 
     // =========================

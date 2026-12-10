@@ -2,6 +2,16 @@ using System;
 using Unity.Cinemachine;
 using UnityEngine;
 
+public enum CameraPlayerTarget
+{
+    [Tooltip("Use the Transform field (or keep the camera's own target).")]
+    None,
+    [Tooltip("The spawned player's root (pivot at the feet).")]
+    PlayerRoot,
+    [Tooltip("The spawned player's head bone.")]
+    PlayerHead
+}
+
 [Serializable]
 public class CameraRequest
 {
@@ -23,8 +33,14 @@ public class CameraRequest
     public int inactivePriority = -100;
 
     [Header("Targets")]
+    [Tooltip("Ignored if Follow Player is set.")]
     public Transform followTarget;
+    [Tooltip("Ignored if Look At Player is set.")]
     public Transform lookAtTarget;
+    [Tooltip("Follow the spawned player (works across scenes).")]
+    public CameraPlayerTarget followPlayer = CameraPlayerTarget.None;
+    [Tooltip("Look at the spawned player (works across scenes).")]
+    public CameraPlayerTarget lookAtPlayer = CameraPlayerTarget.None;
 
     [Header("Transition")]
     public bool overrideBlendIn = true;
