@@ -99,10 +99,16 @@ public class GameModeManager : MonoBehaviour
                 Cursor.lockState = CursorLockMode.Locked;
                 break;
 
+            case GameMode.Cutscene:
+                // Cinematica: sin mouse. Los paneles que se abren dentro de una
+                // cinematica (dialogo, eleccion del final) lo muestran ellos mismos.
+                Cursor.visible = false;
+                Cursor.lockState = CursorLockMode.Locked;
+                break;
+
             case GameMode.UI:
             case GameMode.Puzzle:
             case GameMode.Dialogue:
-            case GameMode.Cutscene:
                 // Con mouse, visible
                 Cursor.visible = true;
                 Cursor.lockState = CursorLockMode.None;
@@ -119,27 +125,23 @@ public class GameModeManager : MonoBehaviour
         Cursor.lockState = lockMode;
     }
 
-    /// <summary>
-    /// Mostrar cursor
-    /// </summary>
+    public void RefreshCursor()
+    {
+        UpdateCursorState(CurrentMode);
+    }
+
     public void ShowCursor()
     {
         Cursor.visible = true;
         Cursor.lockState = CursorLockMode.None;
     }
 
-    /// <summary>
-    /// Ocultar y bloquear cursor
-    /// </summary>
     public void HideCursor()
     {
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
     }
 
-    /// <summary>
-    /// Método seguro para suscribirse a cambios de modo
-    /// </summary>
     public static void SafeSubscribe(Action<GameMode> callback)
     {
         if (Instance != null)

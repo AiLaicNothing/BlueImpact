@@ -30,6 +30,27 @@ public class UIPopUp : MonoBehaviour, IGamepadPanel
     private int currentPageIndex;
     private bool isOpen;
 
+    // The popup switches to GameMode.UI (visible, unlocked cursor) while open
+    // and restores the previous mode when it closes.
+    private GameMode previousMode;
+    private bool changedMode;
+
+    public bool IsOpen => isOpen;
+
+    // While open, keep the mouse visible and free every frame: a mode change in
+    // the same frame (e.g. Gameplay re-locking the cursor) can't hide it.
+    // Runs with Time.timeScale = 0.
+    private void Update()
+    {
+        if (!isOpen) return;
+
+        if (!Cursor.visible || Cursor.lockState != CursorLockMode.None)
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+        }
+    }
+
     private void Awake()
     {
         Instance = this;
@@ -53,6 +74,7 @@ public class UIPopUp : MonoBehaviour, IGamepadPanel
         {
             isOpen = false;
             GamepadCursor.Instance?.Release(this);
+            ExitUIMode();
         }
     }
 
@@ -87,6 +109,8 @@ public class UIPopUp : MonoBehaviour, IGamepadPanel
 
         MutePlayerLoopAudio();
         Time.timeScale = 0f;
+
+        EnterUIMode();
 
         GamepadCursor.Instance?.Acquire(this, ClosePopUp);
     }
@@ -126,6 +150,57 @@ public class UIPopUp : MonoBehaviour, IGamepadPanel
         bool pausedNow = PauseManager.Instance != null && PauseManager.Instance.IsPaused;
 
         if (!pausedNow) Time.timeScale = 1f;
+
+        ExitUIMode();
+    }
+
+    // =========================
+    // GAME MODE / CURSOR
+    // =========================
+
+    private void EnterUIMode()
+    {
+        if (GameModeManager.Instance == null)
+        {
+            // No manager: at least free the mouse.
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            return;
+        }
+
+        if (changedMode) return; // already open (new pages on an open popup)
+
+        previousMode = GameModeManager.Instance.CurrentMode;
+
+        if (previousMode == GameMode.UI)
+        {
+            // Mode already UI, but the cursor may have been locked by hand.
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            return;
+        }
+
+        GameModeManager.Instance.SetMode(GameMode.UI);
+        changedMode = true;
+
+        Cursor.visible = true;
+        Cursor.lockState = CursorLockMode.None;
+    }
+
+    private void ExitUIMode()
+    {
+        if (GameModeManager.Instance == null) return;
+
+        // Only restore if nothing else changed the mode while the popup was open.
+        if (changedMode && GameModeManager.Instance.CurrentMode == GameMode.UI)
+        {
+            GameModeManager.Instance.SetMode(previousMode);
+        }
+
+        changedMode = false;
+
+        // Our Update stopped forcing the cursor: put back the current mode's cursor.
+        GameModeManager.Instance.RefreshCursor();
     }
 
     private void MutePlayerLoopAudio()
@@ -190,7 +265,7 @@ public class UIPopUp : MonoBehaviour, IGamepadPanel
         LoadPage();
     }
 
-    public void SetInputEnabled(bool enabled) {}
+    public void SetInputEnabled(bool enabled) { }
 
     public void SetInteractable(bool interactable)
     {

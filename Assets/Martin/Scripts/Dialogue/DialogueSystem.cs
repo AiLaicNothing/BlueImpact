@@ -39,6 +39,8 @@ public class DialogueSystem : MonoBehaviour
     [Header("Game Mode")]
     [Tooltip("Switch to GameMode.Dialogue while playing and restore the previous mode after.")]
     [SerializeField] private bool manageGameMode = true;
+    [Tooltip("Show and free the mouse while a dialogue plays (also inside a cutscene).")]
+    [SerializeField] private bool showCursor = true;
 
     [Header("Debug")]
     [SerializeField] private bool debug;
@@ -77,6 +79,19 @@ public class DialogueSystem : MonoBehaviour
     private void OnDisable()
     {
         if (IsPlaying) Finish();
+    }
+
+    // Mouse visible while a dialogue plays, also inside a Cutscene
+    // (where GameModeManager hides it).
+    private void Update()
+    {
+        if (!IsPlaying || !showCursor) return;
+
+        if (!Cursor.visible || Cursor.lockState != CursorLockMode.None)
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+        }
     }
 
     private void OnDestroy()
@@ -256,6 +271,9 @@ public class DialogueSystem : MonoBehaviour
         activeCamera = null;
 
         ExitDialogueMode();
+
+        // Back to the current mode's cursor (hidden again if still in a cutscene).
+        if (showCursor && GameModeManager.Instance != null) GameModeManager.Instance.RefreshCursor();
 
         IsPlaying = false;
         routine = null;

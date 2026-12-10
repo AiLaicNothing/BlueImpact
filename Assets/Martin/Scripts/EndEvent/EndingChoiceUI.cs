@@ -3,6 +3,7 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 // Panel con las dos opciones del final. Lo abre BlueImpactEvent cuando el jugador
@@ -52,6 +53,19 @@ public class EndingChoiceUI : MonoBehaviour
         if (useButton != null) useButton.onClick.AddListener(ChooseUse);
     }
 
+    private bool isOpen;
+
+    private void Update()
+    {
+        if (!isOpen) return;
+
+        if (!Cursor.visible || Cursor.lockState != CursorLockMode.None)
+        {
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+        }
+    }
+
     private void OnDestroy()
     {
         if (destroyButton != null) destroyButton.onClick.RemoveListener(ChooseDestroy);
@@ -65,6 +79,8 @@ public class EndingChoiceUI : MonoBehaviour
         answered = false;
 
         if (panel != null) panel.SetActive(true);
+
+        isOpen = true;
 
         canvasGroup.interactable = true;
         canvasGroup.blocksRaycasts = true;
@@ -80,6 +96,12 @@ public class EndingChoiceUI : MonoBehaviour
 
     public void Close()
     {
+        if (isOpen)
+        {
+            isOpen = false;
+            if (GameModeManager.Instance != null) GameModeManager.Instance.RefreshCursor();
+        }
+
         canvasGroup.interactable = false;
         canvasGroup.blocksRaycasts = false;
 

@@ -273,16 +273,27 @@ public class IntroFallCinematic : MonoBehaviour
         yield return PlayDialogue();
         if (delayAfterDialogue > 0f) yield return new WaitForSeconds(delayAfterDialogue);
 
-        // STEP 8: Gameplay, save, tutorial.
+        // STEP 8: Save, tutorial, gameplay.
+        SaveEventState();
+
+        // Open the popup while still in the cutscene, so Gameplay never re-locks
+        // the mouse under it. Gameplay comes back once it is closed.
+        if (tutorialPopUp != null)
+        {
+            tutorialPopUp.Show();
+
+            if (UIPopUp.Instance != null)
+            {
+                while (UIPopUp.Instance != null && UIPopUp.Instance.IsOpen) yield return null;
+            }
+        }
+
         SetCutsceneMode(false);
 
         isPlaying = false;
         routine = null;
-        SaveEventState();
 
         onCinematicFinished?.Invoke();
-
-        if (tutorialPopUp != null) tutorialPopUp.Show();
 
         if (debug) Debug.Log("[IntroFallCinematic] Finished and saved.", this);
     }
