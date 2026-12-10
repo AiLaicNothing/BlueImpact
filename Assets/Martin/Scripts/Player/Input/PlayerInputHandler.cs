@@ -25,15 +25,11 @@ public class PlayerInputHandler : CharacterInput
     private float unblockTime;
 
     // Sin GameModeManager (escena de prueba) se juega normal.
-    private static bool IsGameplayMode =>
-        GameModeManager.Instance == null || GameModeManager.Instance.CurrentMode == GameMode.Gameplay;
+    private static bool IsGameplayMode => GameModeManager.Instance == null || 
+        GameModeManager.Instance.CurrentMode == GameMode.Gameplay;
 
-    /// <summary>
-    /// True mientras no se debe actuar: cinemática/diálogo, cualquier panel o menú abierto
-    /// (modo distinto de Gameplay) y un instante justo después de cerrarlo.
-    /// </summary>
-    public bool InputBlocked =>
-        GameModeManager.IsCinematicMode || !IsGameplayMode || Time.unscaledTime < unblockTime;
+    public bool InputBlocked => GameModeManager.IsCinematicMode || 
+        !IsGameplayMode || Time.unscaledTime < unblockTime;
     public bool hasJumped { get; private set; }
     public bool hasDashed { get; private set; }
     public bool isAiming { get; private set; }
@@ -195,21 +191,58 @@ public class PlayerInputHandler : CharacterInput
         lookInput = context.ReadValue<Vector2>();
     }
 
+    // En mando el lock va en el gatillo izquierdo (analógico). "started" salta con cualquier
+    // roce del gatillo, y un dedo apoyado o una pulsación a medias generaba varios "started"
+    // seguidos: fijaba y desfijaba solo. "performed" solo salta al pasar el punto de pulsación
+    // y no vuelve a saltar hasta soltar el gatillo (histéresis del Input System).
+    // En ratón (botón digital) el comportamiento es el mismo que antes.
     public void OnLockTarget(InputAction.CallbackContext context)
     {
         if (InputBlocked) return;
 
-        if (context.started)
+        if (context.performed)
         {
             onLockTarget = true;
         }
     }
 
+    [Header("Lock-on: cambio de objetivo con stick")]
+    [Tooltip("Inclinación horizontal del stick necesaria para cambiar de objetivo.")]
+    [SerializeField] private float stickSwitchThreshold = 0.7f;
+    [Tooltip("El stick debe volver por debajo de este valor antes de poder cambiar otra vez.")]
+    [SerializeField] private float stickSwitchResetThreshold = 0.3f;
+    private bool stickSwitchArmed = true;
+
     public void OnScrollWheel(InputAction.CallbackContext context)
     {
         if (InputBlocked) return;
 
-        scrollInput = context.ReadValue<Vector2>();
+        Vector2 value = context.ReadValue<Vector2>();
+
+        // ScrollTarget también está en el stick derecho del mando. Antes, cualquier movimiento
+        // del stick cambiaba de objetivo casi cada frame (el lock "saltaba" o parecía soltarse).
+        // Ahora: un toque claro a izquierda/derecha = un cambio; hay que soltar el stick para el siguiente.
+        if (context.control != null && context.control.device is Gamepad)
+        {
+            if (value.magnitude <= stickSwitchResetThreshold)
+            {
+                stickSwitchArmed = true;
+                return;
+            }
+
+            if (stickSwitchArmed &&
+                Mathf.Abs(value.x) >= stickSwitchThreshold &&
+                Mathf.Abs(value.x) > Mathf.Abs(value.y))
+            {
+                // LockOnTarget usa scroll.y: positivo = derecha, negativo = izquierda.
+                scrollInput = new Vector2(0f, Mathf.Sign(value.x));
+                stickSwitchArmed = false;
+            }
+
+            return;
+        }
+
+        scrollInput = value;
     }
 
     public void OnAttack(InputAction.CallbackContext context)
@@ -371,4 +404,3 @@ public class PlayerInputHandler : CharacterInput
         onMelee = false;
     }
 }
-
