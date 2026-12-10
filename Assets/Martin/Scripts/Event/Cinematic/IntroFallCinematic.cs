@@ -60,10 +60,15 @@ public class IntroFallCinematic : MonoBehaviour
     [Header("Fall")]
     [Tooltip("How high above the spawn point the player starts falling.")]
     [SerializeField, Min(0.1f)] private float fallHeight = 25f;
+    [Tooltip("Optional. Exact point the player falls from (e.g. a diagonal fall). " +
+             "Empty = straight above the landing point at Fall Height.")]
+    [SerializeField] private Transform fallFrom;
     [SerializeField, Min(0.05f)] private float fallDuration = 1.2f;
     [Tooltip("0 = top, 1 = ground. Default eases in like gravity.")]
     [SerializeField]
-    private AnimationCurve fallCurve = new(new Keyframe(0f, 0f, 0f, 0f), new Keyframe(1f, 1f, 2f, 2f));
+    private AnimationCurve fallCurve = new(
+        new Keyframe(0f, 0f, 0f, 0f),
+        new Keyframe(1f, 1f, 2f, 2f));
     [Tooltip("Hide the player until the fall starts, so it is not visible in the sky during the rumble.")]
     [SerializeField] private bool hidePlayerUntilFall = true;
     [Tooltip("Animator Bool set while falling.")]
@@ -91,7 +96,16 @@ public class IntroFallCinematic : MonoBehaviour
     [SerializeField] private UnityEvent onCinematicFinished;
 
     [Header("Debug")]
+    [Tooltip("Logs every step, plus the fall start / landing positions, distance and speed.")]
     [SerializeField] private bool debug;
+    [Tooltip("Draw the fall path in the Scene view (green = start, red = landing).")]
+    [SerializeField] private bool drawFallGizmos = true;
+    [Tooltip("Edit-mode preview: put this where the player spawns (same position as the spawn point). " +
+             "The landing point is found by a raycast down to the ground.")]
+    [SerializeField] private Transform previewSpawnPoint;
+    [SerializeField] private LayerMask previewGroundMask = ~0;
+    [Tooltip("Marks on the path every N seconds of the fall, to see the speed along the curve.")]
+    [SerializeField, Min(0.02f)] private float gizmoTimeStep = 0.1f;
 
     private PlayerControl player;
     private Rigidbody playerRb;
@@ -102,6 +116,8 @@ public class IntroFallCinematic : MonoBehaviour
     private Vector3 landingPosition;
     private bool isAirborne;
     private bool screenBlack;
+    private Vector3 fallStartPosition;
+    private bool hasFallPath;
     private bool isPlaying;
 
     public bool IsPlaying => isPlaying;
@@ -189,9 +205,14 @@ public class IntroFallCinematic : MonoBehaviour
         onCinematicStarted?.Invoke();
 
         landingPosition = player.transform.position;
+        fallStartPosition = GetFallStart(landingPosition);
+        hasFallPath = true;
+
+        LogFallPath();
+
         BeginScriptedMotion();
         isAirborne = true;
-        SetPlayerPosition(landingPosition + Vector3.up * fallHeight);
+        SetPlayerPosition(fallStartPosition);
 
         // STEP 2: Intro camera.
         PlayIntroCamera();
@@ -213,6 +234,7 @@ public class IntroFallCinematic : MonoBehaviour
         if (rumbleDuration > 0f) yield return new WaitForSeconds(rumbleDuration);
 
         // STEP 4: Fall.
+        if (debug) Debug.Log($"[IntroFallCinematic] Falling from {fallStartPosition} to {landingPosition}.", this);
         if (hidePlayerUntilFall) SetPlayerVisible(true);
         SetAnimatorBool(fallingBool, true);
 
@@ -225,6 +247,12 @@ public class IntroFallCinematic : MonoBehaviour
         isAirborne = false;
         PlayFx(impact);
         onPlayerLanded?.Invoke();
+
+        if (debug)
+        {
+            Debug.Log($"[IntroFallCinematic] Landed at {player.transform.position} " +
+                      $"(target {landingPosition}, error {Vector3.Distance(player.transform.position, landingPosition):0.###} m).", this);
+        }
 
         if (holdAfterLanding > 0f) yield return new WaitForSeconds(holdAfterLanding);
 
@@ -252,22 +280,124 @@ public class IntroFallCinematic : MonoBehaviour
 
     private IEnumerator Fall()
     {
-        Vector3 top = landingPosition + Vector3.up * fallHeight;
         float t = 0f;
 
         while (t < fallDuration)
         {
             t += Time.deltaTime;
 
-            float k = fallCurve != null && fallCurve.length > 0
-                ? fallCurve.Evaluate(Mathf.Clamp01(t / fallDuration))
-                : Mathf.Clamp01(t / fallDuration);
+            SetPlayerPosition(EvaluateFall(fallStartPosition, landingPosition, t / fallDuration));
 
-            SetPlayerPosition(Vector3.LerpUnclamped(top, landingPosition, k));
+            if (debug) Debug.DrawLine(fallStartPosition, landingPosition, Color.yellow);
+
             yield return null;
         }
 
         SetPlayerPosition(landingPosition);
+    }
+
+    private Vector3 GetFallStart(Vector3 landing)
+    {
+        return fallFrom != null ? fallFrom.position : landing + Vector3.up * fallHeight;
+    }
+
+    // Position along the fall for a normalized time (0 = start, 1 = landing).
+    private Vector3 EvaluateFall(Vector3 start, Vector3 end, float normalizedTime)
+    {
+        float n = Mathf.Clamp01(normalizedTime);
+        float k = fallCurve != null && fallCurve.length > 0 ? fallCurve.Evaluate(n) : n;
+
+        return Vector3.LerpUnclamped(start, end, k);
+    }
+
+    private void LogFallPath()
+    {
+        if (!debug) return;
+
+        float distance = Vector3.Distance(fallStartPosition, landingPosition);
+        float drop = fallStartPosition.y - landingPosition.y;
+
+        Debug.Log("[IntroFallCinematic] Fall path\n" +
+                  $"  From:    {fallStartPosition} ({(fallFrom != null ? "Fall From: " + fallFrom.name : $"{fallHeight} m above landing")})\n" +
+                  $"  To:      {landingPosition} (player spawn, snapped to ground)\n" +
+                  $"  Distance {distance:0.##} m (drop {drop:0.##} m) in {fallDuration:0.##} s " +
+                  $"-> avg {distance / Mathf.Max(0.0001f, fallDuration):0.##} m/s", this);
+
+        if (drop < 0f)
+        {
+            Debug.LogWarning("[IntroFallCinematic] The fall start is BELOW the landing point: the player will go up.", this);
+        }
+    }
+
+    // =========================
+    // GIZMOS
+    // =========================
+
+    private void OnDrawGizmos()
+    {
+        if (!drawFallGizmos) return;
+
+        Vector3 start;
+        Vector3 end;
+        string source;
+
+        if (Application.isPlaying && hasFallPath)
+        {
+            start = fallStartPosition;
+            end = landingPosition;
+            source = "runtime";
+        }
+        else if (previewSpawnPoint != null)
+        {
+            end = previewSpawnPoint.position;
+
+            // Same idea as the player snapping to the ground when locked.
+            if (Physics.Raycast(end + Vector3.up * 1f, Vector3.down, out RaycastHit hit, 50f,
+                    previewGroundMask, QueryTriggerInteraction.Ignore))
+            {
+                end = hit.point;
+            }
+
+            start = GetFallStart(end);
+            source = "preview";
+        }
+        else
+        {
+            return;
+        }
+
+        // Path
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawLine(start, end);
+
+        // Time marks: close together = slow, far apart = fast.
+        Gizmos.color = new Color(1f, 0.6f, 0f);
+        for (float t = gizmoTimeStep; t < fallDuration; t += gizmoTimeStep)
+        {
+            Gizmos.DrawWireSphere(EvaluateFall(start, end, t / fallDuration), 0.12f);
+        }
+
+        // Start / landing
+        Gizmos.color = Color.green;
+        Gizmos.DrawWireSphere(start, 0.5f);
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireSphere(end, 0.5f);
+        Gizmos.DrawLine(end + Vector3.left * 0.7f, end + Vector3.right * 0.7f);
+        Gizmos.DrawLine(end + Vector3.forward * 0.7f, end + Vector3.back * 0.7f);
+
+        // Player while falling
+        if (Application.isPlaying && isAirborne && player != null)
+        {
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawWireSphere(player.transform.position, 0.6f);
+        }
+
+#if UNITY_EDITOR
+        UnityEditor.Handles.Label(start + Vector3.up * 0.8f,
+            $"Fall start ({source})\n{start}");
+        UnityEditor.Handles.Label(end + Vector3.up * 0.8f,
+            $"Landing ({source})\n{end}\n{Vector3.Distance(start, end):0.#} m in {fallDuration:0.##} s");
+#endif
     }
 
     // =========================
@@ -499,3 +629,4 @@ public class IntroFallCinematic : MonoBehaviour
         // Not saved: an interrupted intro plays again next time.
     }
 }
+
