@@ -32,10 +32,20 @@ public class FadeUI : MonoBehaviour
         yield return Fade(1f, 0f);
     }
 
-    private IEnumerator Fade(
-        float start,
-        float end)
+    public IEnumerator FadeIn(float duration)
     {
+        yield return Fade(1f, 0f, duration);
+    }
+
+    public void SetAlpha(float alpha)
+    {
+        canvasGroup.alpha = Mathf.Clamp01(alpha);
+    }
+
+    private IEnumerator Fade(float start, float end, float duration = -1f)
+    {
+        float fadeDuration = duration > 0f ? duration : this.fadeDuration;
+
         float elapsed = 0f;
 
         canvasGroup.alpha = start;
@@ -44,11 +54,7 @@ public class FadeUI : MonoBehaviour
         {
             elapsed += Time.unscaledDeltaTime;
 
-            canvasGroup.alpha =
-                Mathf.Lerp(
-                    start,
-                    end,
-                    elapsed / fadeDuration);
+            canvasGroup.alpha = Mathf.Lerp(start, end, elapsed / fadeDuration);
 
             yield return null;
         }

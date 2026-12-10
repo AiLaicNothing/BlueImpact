@@ -67,8 +67,19 @@ public class DialogueLine
     [Tooltip("NPC speaker. Ignored when Is Player is on.")]
     public DialogueCharacter speaker;
 
-    [Tooltip("Reaction for this line. Falls back to the character's default portrait if missing.")]
+    [Tooltip("Shared reaction for this line. Used when the current character has no expression of its own below. " +
+             "Falls back to the character's default portrait if the sprite is missing.")]
     public DialogueExpression expression = DialogueExpression.Default;
+
+    [Tooltip("Use a different expression when playing as Lune.")]
+    public bool overrideLuneExpression;
+    [Tooltip("Expression when playing as Lune (only if the override above is on).")]
+    public DialogueExpression luneExpression = DialogueExpression.Default;
+
+    [Tooltip("Use a different expression when playing as Solis.")]
+    public bool overrideSolisExpression;
+    [Tooltip("Expression when playing as Solis (only if the override above is on).")]
+    public DialogueExpression solisExpression = DialogueExpression.Default;
 
     [Header("Manual (optional)")]
     [Tooltip("Name for a quick NPC without a Dialogue Character asset. Overrides the speaker's name.")]
@@ -139,6 +150,17 @@ public class DialogueLine
         return text ?? string.Empty;
     }
 
+    // Per-character expression if its override is on, otherwise the shared one.
+    public DialogueExpression GetExpression()
+    {
+        string characterName = CinematicUtils.GetCurrentCharacterName();
+
+        if (CinematicUtils.IsCharacter(characterName, "Lune") && overrideLuneExpression) return luneExpression;
+        if (CinematicUtils.IsCharacter(characterName, "Solis") && overrideSolisExpression) return solisExpression;
+
+        return expression;
+    }
+
     public AudioClip GetVoice()
     {
         string characterName = CinematicUtils.GetCurrentCharacterName();
@@ -181,20 +203,17 @@ public class DialogueLine
             CharacterInfo info = CinematicUtils.GetCurrentCharacter();
             if (info == null) return portrait;
 
-            // 1) Expression (or default) from the character's Dialogue Character
-            Sprite sprite = info.dialogueCharacter != null ? info.dialogueCharacter.GetPortrait(expression) : null;
+            Sprite sprite = info.dialogueCharacter != null ? info.dialogueCharacter.GetPortrait(GetExpression()) : null;
             if (sprite != null) return sprite;
 
-            // 2) The character's representative sprite
             if (info.portrait != null) return info.portrait;
             if (info.data != null && info.data.characterImage != null) return info.data.characterImage;
 
             return portrait;
         }
 
-        // NPC: manual sprite > speaker expression > speaker default
         if (portrait != null) return portrait;
 
-        return speaker != null ? speaker.GetPortrait(expression) : null;
+        return speaker != null ? speaker.GetPortrait(GetExpression()) : null;
     }
 }

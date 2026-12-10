@@ -9,6 +9,10 @@ public class TutorialPopUp : MonoBehaviour
     [Header("Save System")]
     [SerializeField] private WorldEvent_Data eventData;
 
+    [Tooltip("Optional. The trigger is ignored until this event is completed " +
+             "(e.g. the intro cinematic, which then calls Show() itself).")]
+    [SerializeField] private WorldEvent_Data waitForEvent;
+
     [Header("Shared (se usa si el personaje no tiene contenido propio)")]
     [SerializeField] private Log_Data logData;
     [SerializeField] private List<PopUpPage> pages = new();
@@ -61,6 +65,18 @@ public class TutorialPopUp : MonoBehaviour
 
         if (!other.CompareTag("Player")) return;
 
+        if (waitForEvent != null &&
+            (Event_Manager.Instance == null || !Event_Manager.Instance.IsCompleted(waitForEvent))) return;
+
+        Show();
+    }
+
+    // Shows the popup (once). Called by the trigger or by a script/UnityEvent
+    // such as IntroFallCinematic.
+    public void Show()
+    {
+        if (hasActivated) return;
+
         CharacterPopUpContent character = CharacterPopUpContent.ForCurrentCharacter(lune, solis);
         List<PopUpPage> pagesToShow = CharacterPopUpContent.ResolvePages(character, pages);
 
@@ -94,3 +110,4 @@ public class TutorialPopUp : MonoBehaviour
         SaveEventState();
     }
 }
+
