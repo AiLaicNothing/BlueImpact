@@ -1,6 +1,7 @@
 using System.Collections;
 using Unity.Cinemachine;
 using UnityEngine;
+using GameJolt.API;
 
 // Secuencia final del juego, despues de derrotar a Morgana:
 //
@@ -62,6 +63,12 @@ public class BlueImpactEvent : MonoBehaviour
     [SerializeField] private AudioClip descendLoopSfx;
     [SerializeField] private AudioClip destroySfx;
     [SerializeField] private AudioClip absorbSfx;
+
+    // gamejolt
+    [Header("Game Jolt Ranking")]
+    [SerializeField] private int leaderboardTableID = 1140498;
+    [SerializeField] private float scoreSendTimeout = 10f;
+    // gamejolt
 
     private PlayerControl playerControl;
     private bool sequenceStarted;
@@ -422,8 +429,58 @@ public class BlueImpactEvent : MonoBehaviour
 
         Debug.Log("[BlueImpact] Final terminado, volviendo al menu");
 
+        yield return SendLeaderboardScore();//gamejolt
+
+
         SceneLoaderManager.Instance.LoadSceneNormal(menuSceneName);
     }
+    //---------GAMEJOLT-----------
+
+    private IEnumerator SendLeaderboardScore()
+    {
+        if (EnemyKillCounter.Instance == null)
+        {
+            Debug.LogError("[Game Jolt] No se encontró EnemyKillCounter.");
+            yield break;
+        }
+
+        int totalKills = EnemyKillCounter.Instance.enemiesKilled;
+
+        string scoreText = totalKills + " enemigos eliminados";
+
+        bool completed = false;
+        bool success = false;
+
+        Debug.Log("[Game Jolt] Enviando puntuación: " + totalKills);
+
+        Scores.Add(totalKills, scoreText, leaderboardTableID, "", (bool result) =>
+        {
+            success = result;
+            completed = true;
+        });
+
+        float timer = 0f;
+
+        while (!completed && timer < scoreSendTimeout)
+        {
+            timer += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        if (completed && success)
+        {
+            Debug.Log("[Game Jolt] ¡Ranking actualizado correctamente!");
+        }
+        else if (completed)
+        {
+            Debug.LogError("[Game Jolt] No se pudo enviar la puntuación.");
+        }
+        else
+        {
+            Debug.LogWarning("[Game Jolt] Tiempo de espera agotado al enviar la puntuación.");
+        }
+    }
+
 
     // ---------- AUDIO ----------
 

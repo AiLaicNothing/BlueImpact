@@ -1059,6 +1059,8 @@ public class EnemyBase : MonoBehaviour, IDamageable
         if (isDead) return;
         isDead = true;
 
+        EnemyKillCounter.Instance?.AddKill();  // gamejolt
+
         OnDied?.Invoke(this);
         LevelObjectiveManager.Instance?.NotifyEnemyDied(this);
 
