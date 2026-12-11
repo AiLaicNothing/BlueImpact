@@ -47,14 +47,42 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FinalSwordPrefab
   swordVfx: {fileID: 4198890974103325929}
+  explotionPrefab: {fileID: 128703524878289999, guid: 5feaa13bff9b2d14898b40d8d41aa80c, type: 3}
+  anim: {fileID: 6210480974787299684}
   auraVfx: {fileID: 0}
-  finalExplotionVfx: {fileID: 0}
   chargeTime: 1.5
+  dmgTickRate: 0.7
   speed: 90
-  radius: 4
+  radius: 8.5
+  extraRadius: {x: 0, y: 6.36, z: 0}
+  frontLength: 2
+  backLength: 6.2
+  offSet: {x: 6, y: 6.36, z: -11}
+  dmgRadius: {x: 0.64, y: 7.26, z: 4}
+  canFinish: 0
+  trueFinish: 0
+  debug: 1
+  lastCenter: {x: -0.09, y: 6.36, z: 9.54}
+  lastRadius: {x: 0.64, y: 7.26, z: 3.82}
+  lastRot: {x: 0, y: 0, z: 0, w: 1}
   enemyLayer:
     serializedVersion: 2
     m_Bits: 256
+  player: {fileID: 0}
+  hitData:
+    physicalScale: 1
+    magicalScale: 1
+    damageMultiplier: 1
+    staggerCharge: 10
+    throwType: 0
+    stunDuration: 0.15
+    keepInAir: 0
+    airHangDuration: 0
+    airLiftForce: 8
+    pushForce: 8
+    knockDownForce: 10
+    knockDownForwardScale: 0.15
+  direction: {x: 0, y: 0, z: 0}
 --- !u!95 &6210480974787299684
 Animator:
   serializedVersion: 7

@@ -127,7 +127,7 @@ public class AirFury_Skill : Skill
         // Obstacle check
         if (Physics.Raycast(trueStartPos, dir, out RaycastHit hit, maxRange, obstacleLayer))
         {
-            finalDistance = hit.distance;
+            //finalDistance = hit.distance;
         }
 
         Vector3 center = trueStartPos + dir * (finalDistance / 2f);

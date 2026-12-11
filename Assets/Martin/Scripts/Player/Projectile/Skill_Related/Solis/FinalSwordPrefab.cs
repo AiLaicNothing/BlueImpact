@@ -13,6 +13,9 @@ public class FinalSwordPrefab : MonoBehaviour
     public float dmgTickRate = 0.70f;
     public float speed = 90f;
     public float radius = 4f;
+    public Vector3 extraRadius; 
+    public float frontLength = 1f;
+    public float backLength = 1f;
     public Vector3 offSet;
     public Vector3 dmgRadius;
     public bool canFinish;
@@ -65,12 +68,12 @@ public class FinalSwordPrefab : MonoBehaviour
         }
         //swordVfx.SetActive(false);
         player.blockVelocity = true;
-        GameObject explotionVfx = Instantiate(explotionPrefab, swordVfx.transform.position,
+        GameObject explotionVfx = Instantiate(explotionPrefab , swordVfx.transform.position,
             new Quaternion(explotionPrefab.transform.rotation.x, transform.rotation.y, explotionPrefab.transform.rotation.z, transform.rotation.w));
         Destroy(explotionVfx, 3);
 
         ChangeDmgInfo(player, targetPoint, hitData);
-        DoDmg(dmgRadius, explotionVfx.transform.position + new Vector3(0,offSet.y,0),
+        DoDmg(dmgRadius + extraRadius, explotionVfx.transform.position + new Vector3(0,offSet.y,0),
             new Quaternion(explotionPrefab.transform.rotation.x, transform.parent.rotation.y, explotionPrefab.transform.rotation.z, transform.parent.rotation.w));
         FinalDmgInfo(player, targetPoint, hitData);
         StartCoroutine(FinalDmg(explotionVfx));
@@ -83,8 +86,25 @@ public class FinalSwordPrefab : MonoBehaviour
         yield return null;
         while (true)
         {
-            DoDmg(dmgRadius, explotionVfx.transform.position + new Vector3(0, offSet.y, 0),
-                new Quaternion(explotionPrefab.transform.rotation.x, transform.parent.rotation.y, explotionPrefab.transform.rotation.z, transform.parent.rotation.w));
+            Quaternion actualRotation = Quaternion.Euler(
+            explotionPrefab.transform.eulerAngles.x,
+            transform.parent.eulerAngles.y,
+            explotionPrefab.transform.eulerAngles.z
+        );
+            float halfZ = (frontLength + backLength) * 0.5f;
+
+            Vector3 finalHalfExtents = new Vector3(
+                dmgRadius.x + extraRadius.x,
+                dmgRadius.y + extraRadius.y,
+                halfZ + extraRadius.z
+            );
+
+            float zShift = (frontLength - backLength) * 0.5f;
+
+            Vector3 basePosition = explotionVfx.transform.position + new Vector3(0, offSet.y, 0);
+            Vector3 finalPosition = basePosition + (actualRotation * new Vector3(0, 0, zShift));
+
+            DoDmg(finalHalfExtents, finalPosition + new Vector3(0, offSet.y, 0), actualRotation);
             yield return new WaitForSeconds(dmgTickRate);
 
         }
@@ -142,7 +162,7 @@ public class FinalSwordPrefab : MonoBehaviour
         direction = dir.normalized;
         info = new DamageInfo
         {
-            damage = (CharacterStatsManager.Instance.GetCurrentStat(StatsType.Physical_Damage) * hitData.physicalScale / 2) + (CharacterStatsManager.Instance.GetCurrentStat(StatsType.Magical_Damage) * hitData.magicalScale / 2),
+            damage = (CharacterStatsManager.Instance.GetCurrentStat(StatsType.Physical_Damage) * hitData.physicalScale / 1.75f) + (CharacterStatsManager.Instance.GetCurrentStat(StatsType.Magical_Damage) * hitData.magicalScale / 1.75f),
             hitDirection = transform.forward,
             throwType = hitData.throwType,
             stunDuration = hitData.stunDuration,

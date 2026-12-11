@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 2199258661415980862}
   - component: {fileID: 6654724479812153992}
   m_Layer: 8
-  m_Name: Undead
+  m_Name: UndeadHard
   m_TagString: Enemy
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -100,7 +100,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a51cec76ec0404fa3b2d743216d52c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Undead
-  stats: {fileID: 11400000, guid: 9b5ad587d00027349b24fc4bbf09c5fb, type: 2}
+  hitStopDuration: 0.05
+  heavyHitStopDuration: 0.08
+  killHitStopDuration: 0.12
+  hitShake: 0.15
+  heavyHitShake: 0.3
+  killShake: 0.45
+  hitRumble: {x: 0.15, y: 0.3, z: 0.08}
+  killRumble: {x: 0.4, y: 0.6, z: 0.15}
+  hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
+  hitFlashDuration: 0.08
+  stats: {fileID: 11400000, guid: 76582ccd80e1f174eb2947e6de87b0d3, type: 2}
   immuneToMovement: 0
   enableNormalHitRecoil: 1
   normalHitPushForce: 1.5
@@ -124,6 +134,20 @@ MonoBehaviour:
   isGroundEnemy: 1
   groundCheckDistance: 0.2
   staggeredDamageMultiplier: 1.5
+  staggerDurationOverride: 3.5
+  staggerDecayDelay: 3
+  staggerDecayPerSecond: 0.25
+  staggerBreakout: 0
+  breakoutRadius: 5
+  breakoutForce: 14
+  breakoutLift: 4
+  breakoutDamage: 0
+  breakoutWarning: 0.5
+  breakoutColor: {r: 1, g: 0.85, b: 0.3, a: 0.9}
+  breakoutVfx: {fileID: 0}
+  breakoutVfxDuration: 2
+  breakoutSound: {fileID: 0}
+  breakoutShake: 0.8
   safeZone: {fileID: 0}
   patrolZones:
   - {fileID: 0}
