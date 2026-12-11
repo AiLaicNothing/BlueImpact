@@ -1619,6 +1619,11 @@ public class PlayerControl : Controller, IDamageable
     {
         isDead = true;  // ✅ SETEAR PRIMERO
 
+        if (PlayerDeathCounter.Instance != null)//gamejolt
+        {
+            PlayerDeathCounter.Instance.AddDeath();
+        }
+
         // Que no quede parpadeando (o invisible) durante la pantalla de muerte.
         if (TryGetComponent(out HurtBlink blink)) blink.Stop();
 

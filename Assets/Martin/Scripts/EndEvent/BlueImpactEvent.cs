@@ -68,6 +68,7 @@ public class BlueImpactEvent : MonoBehaviour
     [Header("Game Jolt Ranking")]
     [SerializeField] private int leaderboardTableID = 1140498;
     [SerializeField] private float scoreSendTimeout = 10f;
+    [SerializeField] private int deathLeaderboardTableID = 0;
     // gamejolt
 
     private PlayerControl playerControl;
@@ -430,13 +431,14 @@ public class BlueImpactEvent : MonoBehaviour
         Debug.Log("[BlueImpact] Final terminado, volviendo al menu");
 
         yield return SendLeaderboardScore();//gamejolt
+        yield return SendDeathLeaderboardScore();//gamejolt
 
 
         SceneLoaderManager.Instance.LoadSceneNormal(menuSceneName);
     }
     //---------GAMEJOLT-----------
 
-    private IEnumerator SendLeaderboardScore()
+    private IEnumerator SendLeaderboardScore() //KILLS
     {
         if (EnemyKillCounter.Instance == null)
         {
@@ -478,6 +480,51 @@ public class BlueImpactEvent : MonoBehaviour
         else
         {
             Debug.LogWarning("[Game Jolt] Tiempo de espera agotado al enviar la puntuación.");
+        }
+    }
+
+    private IEnumerator SendDeathLeaderboardScore()  // MUERTES
+    {
+        if (PlayerDeathCounter.Instance == null)
+        {
+            Debug.LogError("[Game Jolt] No se encontró PlayerDeathCounter.");
+            yield break;
+        }
+
+        int totalDeaths = PlayerDeathCounter.Instance.deaths;
+
+        string scoreText = totalDeaths + " muertes";
+
+        bool completed = false;
+        bool success = false;
+
+        Debug.Log("[Game Jolt] Enviando muertes: " + totalDeaths);
+
+        Scores.Add(totalDeaths, scoreText, deathLeaderboardTableID, "", (bool result) =>
+        {
+            success = result;
+            completed = true;
+        });
+
+        float timer = 0f;
+
+        while (!completed && timer < scoreSendTimeout)
+        {
+            timer += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        if (completed && success)
+        {
+            Debug.Log("[Game Jolt] Ranking de muertes actualizado correctamente.");
+        }
+        else if (completed)
+        {
+            Debug.LogError("[Game Jolt] No se pudo enviar el ranking de muertes.");
+        }
+        else
+        {
+            Debug.LogWarning("[Game Jolt] Tiempo de espera agotado al enviar las muertes.");
         }
     }
 
