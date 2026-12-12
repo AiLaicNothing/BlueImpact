@@ -94,7 +94,7 @@ public class DeathScreenUI : MonoBehaviour
             if (countdownText != null)
             {
                 int secondsLeft = Mathf.Max(0, Mathf.CeilToInt(remainingTime));
-                countdownText.text = $"Respawneando en {secondsLeft}s...";
+                countdownText.text = $"REAPARECIENDO EN {secondsLeft}s...";
             }
 
             yield return null;
