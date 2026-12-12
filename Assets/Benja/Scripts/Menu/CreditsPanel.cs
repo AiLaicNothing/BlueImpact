@@ -157,7 +157,7 @@ public class CreditsPanel : MonoBehaviour
 
 ~ ° ~
 
-Este juego fue creado por seis personas.
+Este juego fue creado por NIMICHIS
 
 Sin departamentos.
 Sin barreras.
@@ -178,14 +178,19 @@ EQUIPO
 
 [ ROSELING ]
 
+[ MATIAS ]
+
 [ BOADA ]
 
-AGRADECIMIENTOS
+AGRADECIMIENTOS :
+
+COLABORADOR
+[ DAVID ] 
 
 Gracias por ser parte de esta aventura y por ayudarnos a crecer como equipo.
 
 
-[ 7UP ]
+[ NIMICHIS ]
 ";
     }
 }
