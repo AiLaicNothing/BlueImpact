@@ -4,16 +4,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-/// <summary>
-/// Base class for all NORMAL enemies. Inherits everything from EnemyBase
-/// (damage, stagger, reactions, VFX, death, level objectives, spawners, taunt...).
-///
-/// Movement: NO NavMeshAgent. Paths come from NavMesh.CalculatePath and the dynamic
-/// Rigidbody follows the path corners (through EnemyBase.GetDesiredVelocity()).
-/// If the prefab still has a NavMeshAgent it is disabled automatically.
-///
-/// Subclasses only implement UpdateCombat() (and their attack coroutines).
-/// </summary>
 public abstract class Enemy : EnemyBase
 {
     public enum AIState { Idle, Patrol, ReturnHome, Combat, Action }
@@ -90,6 +80,19 @@ public abstract class Enemy : EnemyBase
     [Tooltip("Optional looping state while staggered. Leave empty to skip.")]
     [SerializeField] protected string staggerState = "";
 
+    [Header("Cinematics")]
+    [Tooltip("While the player can't move (cutscenes, dialogue, event cameras, ambush intro...) " +
+             "the enemy stays in place and doesn't attack.")]
+    [SerializeField] protected bool holdDuringCinematics = true;
+    [Tooltip("Seconds the enemy keeps waiting after the player gets control back, so it can't hit on the first frame.")]
+    [Min(0f)][SerializeField] protected float cinematicResumeDelay = 0.5f;
+
+    [Header("Patrol")]
+    [SerializeField] protected Transform safeZone;
+    [SerializeField] protected Transform[] patrolZones;
+    [SerializeField] protected bool hasPatrol;
+    protected Transform spawnPos;
+
     [Header("AI Runtime (Read Only)")]
     [SerializeField] protected AIState state;
     [SerializeField] protected bool hasTarget;
@@ -107,6 +110,7 @@ public abstract class Enemy : EnemyBase
     private int patrolIndex;
     private int patrolDirection = 1;
     private float patrolWaitTimer;
+    private float cinematicHoldUntil;
 
     // Pathfinding
     private NavMeshPath navPath;
@@ -142,6 +146,7 @@ public abstract class Enemy : EnemyBase
 
     protected bool IsBusy => actionRoutine != null;
     protected bool IsMoving => rb != null && Flat(rb.linearVelocity).sqrMagnitude > 0.09f;
+    protected Transform HomePoint => safeZone != null ? safeZone : spawnPos;
     protected Vector3 Home => HomePoint != null ? HomePoint.position : spawnPosition;
     protected NavMeshQueryFilter NavFilter => new NavMeshQueryFilter { agentTypeID = navAgentTypeId, areaMask = navAreaMask };
 
@@ -179,11 +184,11 @@ public abstract class Enemy : EnemyBase
         rotateToMovement = false; // This class handles facing.
 
         // No agent: we only query the NavMesh. Disable a leftover agent on old prefabs.
-        if (agent != null)
+        NavMeshAgent leftoverAgent = GetComponentInParent<NavMeshAgent>();
+        if (leftoverAgent != null)
         {
             if (debug) Debug.LogWarning($"[Enemy] {name}: NavMeshAgent found and disabled. You can remove it from the prefab.", this);
-            agent.enabled = false;
-            agent = null;
+            leftoverAgent.enabled = false;
         }
 
         if (rb != null)
@@ -235,6 +240,15 @@ public abstract class Enemy : EnemyBase
             return;
         }
 
+        // The player is stuck in a cinematic: no chasing, no attacking.
+        if (IsHeldByCinematic())
+        {
+            if (IsBusy) CancelAction(false);
+            StopMoving();
+            PlayLoop(idleState);
+            return;
+        }
+
         UpdateDetection();
 
         if (!IsBusy)
@@ -264,6 +278,25 @@ public abstract class Enemy : EnemyBase
 
         // Turn toward the target even if the ground check fails for a frame.
         ApplyFacing(CanDriveMovement() ? lastDesiredVelocity : Vector3.zero);
+    }
+
+    /// <summary>
+    /// True while the player has no control (GameMode Cutscene / Dialogue / UI, or an event
+    /// camera with pausePlayer), plus cinematicResumeDelay seconds after control comes back.
+    /// </summary>
+    protected bool IsHeldByCinematic()
+    {
+        if (!holdDuringCinematics) return false;
+
+        bool playerLocked = GameModeManager.IsCinematicMode || (player != null && player.IsInputLocked);
+
+        if (playerLocked)
+        {
+            cinematicHoldUntil = Time.time + cinematicResumeDelay;
+            return true;
+        }
+
+        return Time.time < cinematicHoldUntil;
     }
 
     // ================================================================
@@ -410,6 +443,15 @@ public abstract class Enemy : EnemyBase
         patrolIndex += patrolDirection;
         if (patrolIndex >= patrolZones.Length) { patrolIndex = patrolZones.Length - 2; patrolDirection = -1; }
         else if (patrolIndex < 0) { patrolIndex = 1; patrolDirection = 1; }
+    }
+
+    /// <summary>Called by spawners / ambushes / events right after instantiating the enemy.</summary>
+    public void OnSpawn(Transform[] PatrolPoints, Transform safePoint, bool hasPatrol, Transform spawnPos)
+    {
+        patrolZones = PatrolPoints;
+        safeZone = safePoint;
+        this.hasPatrol = hasPatrol;
+        this.spawnPos = spawnPos;
     }
 
     protected bool HasPatrol() => hasPatrol && patrolZones != null && patrolZones.Length > 0;

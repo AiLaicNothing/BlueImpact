@@ -136,7 +136,7 @@ public class ElevetorEvent : MonoBehaviour, ILevelSpawnSource
     {
         if (Event_Manager.Instance == null || eventData == null)
         {
-            Debug.LogWarning( "[ElevetorEvent] Missing Event_Manager or WorldEvent_Data.", this);
+            Debug.LogWarning("[ElevetorEvent] Missing Event_Manager or WorldEvent_Data.", this);
             return;
         }
 
@@ -290,7 +290,7 @@ public class ElevetorEvent : MonoBehaviour, ILevelSpawnSource
     {
         float distanceDown = goToTop ? 0f : bottomPosY;
 
-        Debug.Log(goToTop? "[ElevetorEvent] Going up.": "[ElevetorEvent] Going down.");
+        Debug.Log(goToTop ? "[ElevetorEvent] Going up." : "[ElevetorEvent] Going down.");
 
         yield return MovePlatformTo(distanceDown);
 
@@ -371,7 +371,7 @@ public class ElevetorEvent : MonoBehaviour, ILevelSpawnSource
 
         SpawnWave(wave);
 
-        Debug.Log( $"[ElevetorEvent] {waveName} spawned. " +
+        Debug.Log($"[ElevetorEvent] {waveName} spawned. " +
             $"Count: {spawnedEnemies.Count}");
 
         yield return null;
@@ -397,14 +397,14 @@ public class ElevetorEvent : MonoBehaviour, ILevelSpawnSource
 
             Transform spawnPoint = GetSpawnPoint(i);
 
-            Vector3 spawnPos = spawnPoint != null? spawnPoint.position : transform.position;
+            Vector3 spawnPos = spawnPoint != null ? spawnPoint.position : transform.position;
 
             GameObject enemyObj = Instantiate(enemyPrefab, spawnPos, Quaternion.identity);
 
             // Ensure enemies belong to this streamed zone.
             MoveSpawnedObjectToEventScene(enemyObj);
 
-            EnemyBase enemy = enemyObj.GetComponent<EnemyBase>();
+            Enemy enemy = enemyObj.GetComponent<Enemy>();
 
             if (enemy != null)
             {
@@ -417,7 +417,7 @@ public class ElevetorEvent : MonoBehaviour, ILevelSpawnSource
             }
             else
             {
-                Debug.LogWarning("[ElevetorEvent] Spawned enemy missing EnemyBase.", enemyObj);
+                Debug.LogWarning("[ElevetorEvent] Spawned enemy missing Enemy (normal enemy). Bosses use BossEvent / BossAmbushEvent.", enemyObj);
             }
 
             spawnedEnemies.Add(enemyObj);
@@ -474,7 +474,7 @@ public class ElevetorEvent : MonoBehaviour, ILevelSpawnSource
     public void ReStart()
     {
         // Never reset permanently completed progress.
-        if (ambushCompleted)  return;
+        if (ambushCompleted) return;
 
         StopAllCoroutines();
 

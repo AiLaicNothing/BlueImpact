@@ -45,7 +45,7 @@ public class BossHealthHUD : MonoBehaviour
     [SerializeField] private Color castBreakReadyColor = Color.white;                // casi roto
 
     private CanvasGroup canvasGroup;
-    private Boss_MedusaMorgana boss;
+    private EnemyBoss boss;
     private Coroutine fadeRoutine;
 
     private bool isBound;
@@ -74,8 +74,9 @@ public class BossHealthHUD : MonoBehaviour
         }
     }
 
-    // Conecta el HUD con el boss. Deja las barras vacias para que se llenen al aparecer.
-    public void Bind(Boss_MedusaMorgana newBoss)
+    // Conecta el HUD con el boss (cualquier EnemyBoss). Deja las barras vacias para que se llenen al aparecer.
+    // Si el boss no tiene casteos (CastBreakEnabled = false) la barra de casteo no se muestra.
+    public void Bind(EnemyBoss newBoss)
     {
         boss = newBoss;
         isBound = boss != null;

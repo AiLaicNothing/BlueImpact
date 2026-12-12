@@ -2,9 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class Boss_MedusaMorgana : EnemyBase
+public class Boss_MedusaMorgana : EnemyBoss
 {
-    protected override bool IsBoss => true;
 
     public enum MeteorAreaCenter
     {
@@ -12,8 +11,7 @@ public class Boss_MedusaMorgana : EnemyBase
         Boss      // la lluvia cae alrededor de Morgana
     }
 
-    [Header("Info")]
-    [SerializeField] private string bossDisplayName = "Medusa Morgana";
+    // El nombre del HUD (bossDisplayName) y inCinematic ahora viven en EnemyBoss.
 
     [Header("Fases")]
     [Range(0f, 1f)]
@@ -249,9 +247,6 @@ public class Boss_MedusaMorgana : EnemyBase
     [SerializeField] private Color gizmoBeamColor = new Color(0.35f, 0.75f, 1f);
     [SerializeField] private Color gizmoMeteorColor = new Color(1f, 0.5f, 0.1f);
 
-    public event System.Action OnPhaseTwoStarted;
-
-    public bool inCinematic;
 
     // Parametros del Animator. Fase 1 y fase 2 tienen controllers distintos: cada llamada
     // revisa que el parametro exista en el Animator actual, asi no se llena la consola de avisos.
@@ -326,38 +321,31 @@ public class Boss_MedusaMorgana : EnemyBase
     private GameObject activeBorderVfx;
     private EnemySpawner summonSpawner;
 
-    public string DisplayName => bossDisplayName;
-    public float MaxHp => stats != null ? stats.maxHp : 1f;
-    public bool HasStagger => stats != null && stats.hasStagger;
-    public float StaggerBuild => currentStaggerBuild;
-    public float StaggerThreshold => stats != null ? stats.staggerThreshold : 1f;
+    // DisplayName, MaxHp, HasStagger, StaggerBuild, StaggerThreshold e IsStaggerImmune vienen de EnemyBoss.
     public bool InPhaseTwo => inPhaseTwo;
 
     // ---------- LO QUE LEE EL HUD ----------
 
     // true mientras el casteo actual se puede romper pegandole
-    public bool IsCasting => castWindowOpen;
+    public override bool IsCasting => castWindowOpen;
 
     // Nombre del ataque que esta lanzando, para mostrarlo sobre la barra
-    public string CurrentAttackName => currentAttackName;
+    public override string CurrentAttackName => currentAttackName;
 
     // 0 a 1: cuanto falta para que el ataque salga (la carrera que el boss quiere ganar)
-    public float CastTimeProgress => castWindowDuration <= 0f
+    public override float CastTimeProgress => castWindowDuration <= 0f
         ? 0f
         : Mathf.Clamp01((Time.time - castWindowStart) / castWindowDuration);
 
     // 0 a 1: cuanto falta para romper el casteo (la carrera que el jugador quiere ganar)
-    public float CastBreakProgress => castBreakDamage <= 0f
+    public override float CastBreakProgress => castBreakDamage <= 0f
         ? 0f
         : Mathf.Clamp01(CastDamageTaken / castBreakDamage);
 
     // true mientras el boss esta tambaleandose por un casteo roto
-    public bool IsCastBroken => inCastBreakStun;
+    public override bool IsCastBroken => inCastBreakStun;
 
-    public bool CastBreakEnabled => castBreakEnabled;
-
-    // true mientras no se le puede acumular stagger (durante el stagger y su cooldown)
-    public bool IsStaggerImmune => IsStaggered || isInStaggerCooldown;
+    public override bool CastBreakEnabled => castBreakEnabled;
 
     protected override void Start()
     {
@@ -1021,7 +1009,7 @@ public class Boss_MedusaMorgana : EnemyBase
     // ---------- INTRO Y CAMBIO DE FASE ----------
 
     // Lo llama BossEvent durante la introduccion
-    public IEnumerator PlayIntro()
+    public override IEnumerator PlayIntro()
     {
         SetMoving(false);
         Trigger(ParamScream);
@@ -1032,7 +1020,7 @@ public class Boss_MedusaMorgana : EnemyBase
     }
 
     // La llama BossEvent al tocar el suelo durante la entrada
-    public void PlayLandingSound()
+    public override void PlayLandingSound()
     {
         if (bossAudio != null) bossAudio.PlayLandImpact();
     }
@@ -1046,11 +1034,8 @@ public class Boss_MedusaMorgana : EnemyBase
 
         Debug.Log("[Morgana] Vida bajo el umbral, inicia el cambio de fase");
 
-        if (OnPhaseTwoStarted != null)
-        {
-            OnPhaseTwoStarted.Invoke();
-        }
-        else
+        // BossEvent escucha OnPhaseTransitionStarted (EnemyBoss). Sin evento, lo hace sola.
+        if (!TryRaisePhaseTransitionStarted())
         {
             StartCoroutine(PhaseTwoFallback());
         }
@@ -1062,6 +1047,9 @@ public class Boss_MedusaMorgana : EnemyBase
 
         if (!isDead) SetCinematic(false);
     }
+
+    // BossEvent llama a PlayPhaseTransition (EnemyBoss): en Morgana es el cambio a la fase 2.
+    public override IEnumerator PlayPhaseTransition() => PlayPhaseTwoTransition();
 
     // Grito de la fase 1 (opcional), VFX que tapa el cambio, cambio de modelo y Scream de la fase 2 (70 frames)
     public IEnumerator PlayPhaseTwoTransition()
@@ -2250,14 +2238,14 @@ public class Boss_MedusaMorgana : EnemyBase
 
     // ---------- API PARA BossEvent ----------
 
-    public void FacePlayerInstant()
+    public override void FacePlayerInstant()
     {
         FaceTargetInstant();
     }
 
-    public void SetCinematic(bool value)
+    public override void SetCinematic(bool value)
     {
-        inCinematic = value;
+        base.SetCinematic(value);
 
         if (!value)
         {
@@ -2267,7 +2255,7 @@ public class Boss_MedusaMorgana : EnemyBase
 
     // BossEvent lo llama justo despues de instanciar el boss.
     // El prefab del boss no puede guardar referencias de escena, por eso se pasan aqui.
-    public void SetArena(Transform center, Transform[] points, EnemySpawner spawner, WaveManager waves = null)
+    public override void SetArena(Transform center, Transform[] points, EnemySpawner spawner, WaveManager waves = null)
     {
         if (center != null) arenaCenter = center;
         if (points != null && points.Length > 0) summonPoints = points;

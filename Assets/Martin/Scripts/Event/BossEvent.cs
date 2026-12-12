@@ -11,7 +11,7 @@ public class BossEvent : MonoBehaviour
     [SerializeField] private float fallSpeed = 6f;
     [SerializeField] private GameObject smokeVfx;
     private GameObject bossObject;
-    private Boss_MedusaMorgana boss;
+    private EnemyBoss boss;   // Cualquier boss (Morgana, Quimera, Lava Golem...)
 
     [Header("Arena del boss")]
     [SerializeField] private Transform center;
@@ -167,7 +167,7 @@ public class BossEvent : MonoBehaviour
 
         if (boss == null)
         {
-            Debug.LogError("[BossEvent] El prefab del boss no tiene el componente Boss_MedusaMorgana");
+            Debug.LogError("[BossEvent] El prefab del boss no tiene un componente EnemyBoss (Boss_MedusaMorgana, Boss_ChimeraGolem...)");
             ResetEvent();
             yield break;
         }
@@ -202,14 +202,14 @@ public class BossEvent : MonoBehaviour
         }
 
         bossObject = Instantiate(bossPrefab, spawnPos.position, spawnPos.rotation);
-        boss = bossObject.GetComponentInChildren<Boss_MedusaMorgana>();
+        boss = bossObject.GetComponentInChildren<EnemyBoss>();
 
         if (boss == null) yield break;
 
         boss.SetCinematic(true);
         boss.SetArena(center, corners, bossSummonSpawner, climaxWaveManager);
         boss.OnSpawn(null, center, false, spawnPos);
-        boss.OnPhaseTwoStarted += OnBossPhaseTwo;
+        boss.OnPhaseTransitionStarted += OnBossPhaseTwo;
 
         // Entrada "Encuentro misterioso" del panel de Quest. El boss no cuenta para el porcentaje.
         if (LevelZone.TryGetConfig(gameObject.scene, out LevelConfig levelCfg) && LevelObjectiveManager.Instance != null)
@@ -264,7 +264,8 @@ public class BossEvent : MonoBehaviour
         yield return new WaitForSeconds(pauseBeforeCombat);
     }
 
-    // El boss avisa cuando su vida baja del umbral de la fase 2
+    // El boss avisa cuando quiere cambiar de fase (en Morgana: vida bajo el umbral de la fase 2).
+    // Un boss sin fases nunca lo lanza.
     private void OnBossPhaseTwo()
     {
         StartCoroutine(PhaseTwoSequence());
@@ -296,7 +297,7 @@ public class BossEvent : MonoBehaviour
         // 3. Grito, VFX, cambio de modelo y entrada de la fase 2
         if (boss == null) yield break;
 
-        yield return boss.PlayPhaseTwoTransition();
+        yield return boss.PlayPhaseTransition();
 
         // Si el boss murio durante la cinematica, el evento final toma el control
         if (boss == null) yield break;

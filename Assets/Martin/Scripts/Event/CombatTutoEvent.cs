@@ -65,7 +65,7 @@ public class CombatTutoEvent : MonoBehaviour, ILevelSpawnSource
         if (ui != null) ui.ShowPopUp(pages);
         Debug.Log("Show pop up");
 
-        while(GameModeManager.Instance.CurrentMode == GameMode.UI)
+        while (GameModeManager.Instance.CurrentMode == GameMode.UI)
         {
             yield return null;
         }
@@ -119,7 +119,7 @@ public class CombatTutoEvent : MonoBehaviour, ILevelSpawnSource
 
         GameObject enemyObj = Instantiate(entry.enemyPrefab, entry.spawnPoint.position, entry.spawnPoint.rotation);
 
-        EnemyBase enemy = enemyObj.GetComponent<EnemyBase>();
+        Enemy enemy = enemyObj.GetComponent<Enemy>();
 
         // Encuentro único sin reinicio: kills permanentes.
         LevelObjectiveManager.AssignObjective(enemy, gameObject.scene,

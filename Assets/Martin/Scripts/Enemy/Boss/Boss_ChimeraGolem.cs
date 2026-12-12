@@ -2,9 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class Boss_ChimeraGolem : EnemyBase
+public class Boss_ChimeraGolem : EnemyBoss
 {
-    protected override bool IsBoss => true;
 
     private enum NormalAttack { None, GolpeCisDesatado, LlamaradaCar, GolpeContraSuelo, CampoMarchito }
 
@@ -84,7 +83,7 @@ public class Boss_ChimeraGolem : EnemyBase
     [SerializeField] private Transform[] corners;
 
     public GameObject target;
-    public bool inCinematic;
+    // inCinematic ahora vive en EnemyBoss (SetCinematic lo cambia).
 
     [SerializeField] private bool verboseLogs;
 
@@ -253,9 +252,9 @@ public class Boss_ChimeraGolem : EnemyBase
             switch (attack)
             {
                 case NormalAttack.GolpeCisDesatado: yield return GolpeCisDesatado(); break;
-                case NormalAttack.LlamaradaCar:     yield return CarFlare();        break;
-                case NormalAttack.GolpeContraSuelo: yield return GroundSlam();      break;
-                case NormalAttack.CampoMarchito:    yield return WhitheredField();  break;
+                case NormalAttack.LlamaradaCar: yield return CarFlare(); break;
+                case NormalAttack.GolpeContraSuelo: yield return GroundSlam(); break;
+                case NormalAttack.CampoMarchito: yield return WhitheredField(); break;
             }
         }
 
@@ -642,9 +641,11 @@ public class Boss_ChimeraGolem : EnemyBase
         transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, speed * Time.deltaTime);
     }
 
-    public void SetCinematic(bool value)
+    // BossEvent / BossAmbushEvent pasan la arena al instanciar el boss.
+    public override void SetArena(Transform center, Transform[] points, EnemySpawner spawner, WaveManager waves = null)
     {
-        inCinematic = value;
+        if (center != null) centerArena = center;
+        if (points != null && points.Length > 0) corners = points;
     }
 
     public void GetPositions(Transform center, Transform[] Corners)

@@ -8,12 +8,12 @@ public class EnemySpawner : MonoBehaviour, ILevelSpawnSource
     [SerializeField] private List<SpawnEntry> spawnEntries = new();
     public bool hasSpawnedAlready = false;
 
-    private readonly List<EnemyBase> activeEnemies = new();
+    private readonly List<Enemy> activeEnemies = new();
 
-    // Objeto raiz de cada enemigo creado (el EnemyBase puede estar en un hijo)
+    // Objeto raiz de cada enemigo creado (el Enemy puede estar en un hijo)
     private readonly List<GameObject> spawnedRoots = new();
 
-    public event Action<EnemyBase> OnEnemySpawned;
+    public event Action<Enemy> OnEnemySpawned;
 
     private void OnEnable()
     {
@@ -94,7 +94,7 @@ public class EnemySpawner : MonoBehaviour, ILevelSpawnSource
 
         GameObject enemyObj = Instantiate(entry.enemyPrefab, entry.spawnPoint.position, entry.spawnPoint.rotation, GetHolder());
 
-        EnemyBase enemy = enemyObj.GetComponentInChildren<EnemyBase>();
+        Enemy enemy = enemyObj.GetComponentInChildren<Enemy>();
         if (enemy == null)
         {
             Destroy(enemyObj);
@@ -128,13 +128,13 @@ public class EnemySpawner : MonoBehaviour, ILevelSpawnSource
     }
 
     // Para invocaciones (por ejemplo, los golems del boss): no depende de SpawnEntry
-    public EnemyBase SpawnAt(GameObject prefab, Transform spawnPoint, Transform safePoint)
+    public Enemy SpawnAt(GameObject prefab, Transform spawnPoint, Transform safePoint)
     {
         if (prefab == null || spawnPoint == null) return null;
 
         GameObject obj = Instantiate(prefab, spawnPoint.position, spawnPoint.rotation, GetHolder());
 
-        EnemyBase enemy = obj.GetComponentInChildren<EnemyBase>();
+        Enemy enemy = obj.GetComponentInChildren<Enemy>();
         if (enemy == null)
         {
             Destroy(obj);
@@ -199,7 +199,7 @@ public class EnemySpawner : MonoBehaviour, ILevelSpawnSource
         return enemyHolders != null ? enemyHolders.transform : transform;
     }
 
-    private void Track(EnemyBase enemy, GameObject root)
+    private void Track(Enemy enemy, GameObject root)
     {
         activeEnemies.Add(enemy);
 
