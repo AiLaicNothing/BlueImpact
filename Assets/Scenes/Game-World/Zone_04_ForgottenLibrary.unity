@@ -39333,20 +39333,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Elevator_Event
   eventData: {fileID: 11400000, guid: 8cd9e37f0e550974c8ca3c97746b2c5a, type: 2}
   plattform: {fileID: 966155390}
-  posY: 22.5
   moveSpeed: 5
   reachThreshold: 0.01
-  isUp: 1
-  allowReverseMidPath: 0
-  reactivationCooldown: 0.5
-  audioSource: {fileID: 0}
-  startClip: {fileID: 0}
-  moveLoopClip: {fileID: 0}
-  stopClip: {fileID: 0}
-  impulseSource: {fileID: 0}
-  startShake: 0.2
-  stopShake: 0.4
-  gamepadRumble: 1
+  ambushPosY: 30
+  bottomPosY: 60
+  wave1_enemies: []
+  wave2_enemies: []
+  spawnPoints: []
+  safePoint: {fileID: 0}
+  countsForLevel: 1
+  goUpText: Subir
+  goDownText: Bajar
+  activateText: Activar elevador
 --- !u!1 &162813153
 GameObject:
   m_ObjectHideFlags: 0
@@ -61139,7 +61137,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySpawner
   enemyHolders: {fileID: 0}
   spawnEntries:
-  - enemyPrefab: {fileID: 836079941225019311, guid: b8a6e9fa0a7b8ec4db861384809124cb, type: 3}
+  - enemyPrefab: {fileID: 836079941225019311, guid: c406d28d45e7f0c46a83ef8608d4c0b8, type: 3}
     spawnPoint: {fileID: 708810092}
     safePoint: {fileID: 247517960}
     patrolPoints: []
@@ -61149,7 +61147,7 @@ MonoBehaviour:
     countsForLevel: 1
     hasSpawned: 0
     spawnedEnemy: {fileID: 0}
-  - enemyPrefab: {fileID: 836079941225019311, guid: b8a6e9fa0a7b8ec4db861384809124cb, type: 3}
+  - enemyPrefab: {fileID: 836079941225019311, guid: c406d28d45e7f0c46a83ef8608d4c0b8, type: 3}
     spawnPoint: {fileID: 2081958930}
     safePoint: {fileID: 247517960}
     patrolPoints:
@@ -61161,7 +61159,7 @@ MonoBehaviour:
     countsForLevel: 1
     hasSpawned: 0
     spawnedEnemy: {fileID: 0}
-  - enemyPrefab: {fileID: 2611962225852712224, guid: 68bcb9fc88370554ba5f16a7fb894fc3, type: 3}
+  - enemyPrefab: {fileID: 2611962225852712224, guid: 7b14d060285e665468f99f5e430ec27a, type: 3}
     spawnPoint: {fileID: 44054885}
     safePoint: {fileID: 247517960}
     patrolPoints: []
@@ -176505,7 +176503,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySpawner
   enemyHolders: {fileID: 0}
   spawnEntries:
-  - enemyPrefab: {fileID: 2611962225852712224, guid: 68bcb9fc88370554ba5f16a7fb894fc3, type: 3}
+  - enemyPrefab: {fileID: 2611962225852712224, guid: 7b14d060285e665468f99f5e430ec27a, type: 3}
     spawnPoint: {fileID: 811238626}
     safePoint: {fileID: 111050016}
     patrolPoints: []
@@ -176515,7 +176513,7 @@ MonoBehaviour:
     countsForLevel: 0
     hasSpawned: 0
     spawnedEnemy: {fileID: 0}
-  - enemyPrefab: {fileID: 836079941225019311, guid: b8a6e9fa0a7b8ec4db861384809124cb, type: 3}
+  - enemyPrefab: {fileID: 836079941225019311, guid: c406d28d45e7f0c46a83ef8608d4c0b8, type: 3}
     spawnPoint: {fileID: 1514382809}
     safePoint: {fileID: 111050016}
     patrolPoints:
@@ -176527,7 +176525,7 @@ MonoBehaviour:
     countsForLevel: 1
     hasSpawned: 0
     spawnedEnemy: {fileID: 0}
-  - enemyPrefab: {fileID: 2611962225852712224, guid: 68bcb9fc88370554ba5f16a7fb894fc3, type: 3}
+  - enemyPrefab: {fileID: 2611962225852712224, guid: 7b14d060285e665468f99f5e430ec27a, type: 3}
     spawnPoint: {fileID: 712209227}
     safePoint: {fileID: 111050016}
     patrolPoints: []
@@ -318483,7 +318481,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySpawner
   enemyHolders: {fileID: 0}
   spawnEntries:
-  - enemyPrefab: {fileID: 2611962225852712224, guid: 68bcb9fc88370554ba5f16a7fb894fc3, type: 3}
+  - enemyPrefab: {fileID: 2611962225852712224, guid: 7b14d060285e665468f99f5e430ec27a, type: 3}
     spawnPoint: {fileID: 1012907937}
     safePoint: {fileID: 1239178162}
     patrolPoints: []
@@ -318493,7 +318491,7 @@ MonoBehaviour:
     countsForLevel: 1
     hasSpawned: 0
     spawnedEnemy: {fileID: 0}
-  - enemyPrefab: {fileID: 3697640618655901685, guid: c92f28ef3ad074a49b2529884f168c14, type: 3}
+  - enemyPrefab: {fileID: 3697640618655901685, guid: b45773d8a2d718b4baa6af1e7d9e49e1, type: 3}
     spawnPoint: {fileID: 1489389014}
     safePoint: {fileID: 1239178162}
     patrolPoints: []
@@ -473521,7 +473519,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySpawner
   enemyHolders: {fileID: 0}
   spawnEntries:
-  - enemyPrefab: {fileID: 2611962225852712224, guid: 68bcb9fc88370554ba5f16a7fb894fc3, type: 3}
+  - enemyPrefab: {fileID: 2611962225852712224, guid: 7b14d060285e665468f99f5e430ec27a, type: 3}
     spawnPoint: {fileID: 879913112}
     safePoint: {fileID: 1297170453}
     patrolPoints: []
@@ -473531,7 +473529,7 @@ MonoBehaviour:
     countsForLevel: 1
     hasSpawned: 0
     spawnedEnemy: {fileID: 0}
-  - enemyPrefab: {fileID: 2611962225852712224, guid: 68bcb9fc88370554ba5f16a7fb894fc3, type: 3}
+  - enemyPrefab: {fileID: 2611962225852712224, guid: 7b14d060285e665468f99f5e430ec27a, type: 3}
     spawnPoint: {fileID: 534292751}
     safePoint: {fileID: 1297170453}
     patrolPoints: []
@@ -473541,7 +473539,7 @@ MonoBehaviour:
     countsForLevel: 1
     hasSpawned: 0
     spawnedEnemy: {fileID: 0}
-  - enemyPrefab: {fileID: 3697640618655901685, guid: c92f28ef3ad074a49b2529884f168c14, type: 3}
+  - enemyPrefab: {fileID: 3697640618655901685, guid: b45773d8a2d718b4baa6af1e7d9e49e1, type: 3}
     spawnPoint: {fileID: 1580969943}
     safePoint: {fileID: 1297170453}
     patrolPoints: []
@@ -738763,6 +738761,18 @@ PrefabInstance:
       propertyPath: m_Name
       value: Zone_2 (1)
       objectReference: {fileID: 0}
+    - target: {fileID: 1043932181542568905, guid: 13ee99ecb8d82ab4883cb3f3de03321a, type: 3}
+      propertyPath: spawnEntries.Array.data[0].enemyPrefab
+      value: 
+      objectReference: {fileID: 2611962225852712224, guid: 7b14d060285e665468f99f5e430ec27a, type: 3}
+    - target: {fileID: 1043932181542568905, guid: 13ee99ecb8d82ab4883cb3f3de03321a, type: 3}
+      propertyPath: spawnEntries.Array.data[1].enemyPrefab
+      value: 
+      objectReference: {fileID: 3697640618655901685, guid: c92f28ef3ad074a49b2529884f168c14, type: 3}
+    - target: {fileID: 1043932181542568905, guid: 13ee99ecb8d82ab4883cb3f3de03321a, type: 3}
+      propertyPath: spawnEntries.Array.data[2].enemyPrefab
+      value: 
+      objectReference: {fileID: 836079941225019311, guid: c406d28d45e7f0c46a83ef8608d4c0b8, type: 3}
     - target: {fileID: 2981547776532434302, guid: 13ee99ecb8d82ab4883cb3f3de03321a, type: 3}
       propertyPath: m_LocalPosition.z
       value: 0

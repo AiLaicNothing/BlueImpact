@@ -26506,20 +26506,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Elevator_Event
   eventData: {fileID: 0}
   plattform: {fileID: 5405368654892970147}
-  posY: 14
   moveSpeed: 5
   reachThreshold: 0.01
-  isUp: 0
-  allowReverseMidPath: 0
-  reactivationCooldown: 0.5
-  audioSource: {fileID: 0}
-  startClip: {fileID: 0}
-  moveLoopClip: {fileID: 0}
-  stopClip: {fileID: 0}
-  impulseSource: {fileID: 0}
-  startShake: 0.2
-  stopShake: 0.4
-  gamepadRumble: 1
+  ambushPosY: 30
+  bottomPosY: 60
+  wave1_enemies: []
+  wave2_enemies: []
+  spawnPoints: []
+  safePoint: {fileID: 0}
+  countsForLevel: 1
+  goUpText: Subir
+  goDownText: Bajar
+  activateText: Activar elevador
 --- !u!65 &4700510813201664805
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -29279,21 +29277,25 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 8480878758258221327}
     - target: {fileID: 8977304644936458386, guid: 6c50172efec25e04fba55bfc866acce1, type: 3}
+      propertyPath: spawnEntries.Array.data[1].enemyPrefab
+      value: 
+      objectReference: {fileID: 836079941225019311, guid: c406d28d45e7f0c46a83ef8608d4c0b8, type: 3}
+    - target: {fileID: 8977304644936458386, guid: 6c50172efec25e04fba55bfc866acce1, type: 3}
       propertyPath: spawnEntries.Array.data[2].enemyPrefab
       value: 
-      objectReference: {fileID: 3697640618655901685, guid: c92f28ef3ad074a49b2529884f168c14, type: 3}
+      objectReference: {fileID: 3697640618655901685, guid: de6716c7f6ef82d449ddb8b48b18f7d5, type: 3}
     - target: {fileID: 8977304644936458386, guid: 6c50172efec25e04fba55bfc866acce1, type: 3}
       propertyPath: spawnEntries.Array.data[3].enemyPrefab
       value: 
-      objectReference: {fileID: 836079941225019311, guid: b8a6e9fa0a7b8ec4db861384809124cb, type: 3}
+      objectReference: {fileID: 836079941225019311, guid: c406d28d45e7f0c46a83ef8608d4c0b8, type: 3}
     - target: {fileID: 8977304644936458386, guid: 6c50172efec25e04fba55bfc866acce1, type: 3}
       propertyPath: spawnEntries.Array.data[4].enemyPrefab
       value: 
-      objectReference: {fileID: 7839412959746606581, guid: 12798b21ff1096c45912a47a6c8bef29, type: 3}
+      objectReference: {fileID: 3697640618655901685, guid: c92f28ef3ad074a49b2529884f168c14, type: 3}
     - target: {fileID: 8977304644936458386, guid: 6c50172efec25e04fba55bfc866acce1, type: 3}
       propertyPath: spawnEntries.Array.data[5].enemyPrefab
       value: 
-      objectReference: {fileID: 7839412959746606581, guid: 12798b21ff1096c45912a47a6c8bef29, type: 3}
+      objectReference: {fileID: 3697640618655901685, guid: c92f28ef3ad074a49b2529884f168c14, type: 3}
     - target: {fileID: 8988635988593377116, guid: 6c50172efec25e04fba55bfc866acce1, type: 3}
       propertyPath: canDeactivate
       value: 1
