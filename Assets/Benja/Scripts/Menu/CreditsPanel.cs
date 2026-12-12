@@ -154,7 +154,6 @@ public class CreditsPanel : MonoBehaviour
 
         creditsText.text = @"
 
-
 ~ ° ~
 
 Este juego fue creado por NIMICHIS
@@ -166,7 +165,7 @@ Solo ideas compartidas, pruebas, errores y mejoras constantes.
 Cada uno de nosotros hizo un poco de todo,
 y todo el equipo hizo posible este juego.
 
-EQUIPO
+EQUIPO :
 
 [ BENJAMIN ]
 
