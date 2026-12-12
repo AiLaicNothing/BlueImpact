@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 6451578915953974123}
   - component: {fileID: 4775623179695145725}
   - component: {fileID: 6605251052264670600}
+  - component: {fileID: 4483701949054153184}
   m_Layer: 0
   m_Name: SpikeZone
   m_TagString: Untagged
@@ -47,9 +48,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b4183b6ba3850454fbd2c27842655120, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpikeZone
-  timeBtwHit: 1
+  timeBtwHit: 1.5
   duration: 1.5
-  delayActivation: 0.5
+  delayActivation: 0.3
+  anim: {fileID: 4483701949054153184}
   offsetHitBox: {x: 0, y: 1, z: 0}
   hitBoxSize: {x: 3, y: 1, z: 3}
   targetMask:
@@ -79,6 +81,28 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 3, y: 1, z: 3}
   m_Center: {x: 0, y: 1, z: 0}
+--- !u!95 &4483701949054153184
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 678870975861228133}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 04dbb50f876489547aa64135206e40fb, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &1110832306998517027
 GameObject:
   m_ObjectHideFlags: 0
@@ -228,6 +252,10 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: c9f20ab50f7ba8e4bb798da147c4bb06, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -5672094316434055620, guid: c9f20ab50f7ba8e4bb798da147c4bb06, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -66.4
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: c9f20ab50f7ba8e4bb798da147c4bb06, type: 3}
       propertyPath: m_Name

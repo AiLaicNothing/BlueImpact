@@ -7,7 +7,7 @@ public class SpikeZone : MonoBehaviour
     [SerializeField] private float timeBtwHit = 1f;
     [SerializeField] private float duration = 5f;
     [SerializeField] private float delayActivation = 0.5f;
-
+    [SerializeField] Animator anim;
     [Header("Hitbox")]
     [SerializeField] private Vector3 offsetHitBox = new Vector3(0f, 0.5f, 0f);
     [SerializeField] private Vector3 hitBoxSize = new Vector3(1f, 1f, 1f);
@@ -55,6 +55,7 @@ public class SpikeZone : MonoBehaviour
 
             if (hitTimer >= timeBtwHit)
             {
+                anim.SetBool("Spike", true);
                 DealDamage();
                 hitTimer = 0f;
             }
@@ -128,5 +129,10 @@ public class SpikeZone : MonoBehaviour
 
             spikeRoutine = StartCoroutine(SpikeRoutine());
         }
+    }
+
+    public void DisableAnimator()
+    {
+        anim.SetBool("Spike", false);
     }
 }
