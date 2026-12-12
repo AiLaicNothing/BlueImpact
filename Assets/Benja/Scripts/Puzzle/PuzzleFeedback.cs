@@ -25,11 +25,10 @@ public static class PuzzleFeedback
             AudioSource.PlayClipAtPoint(clip, position, volume);
     }
 
-    /// <summary>La cámara necesita la extensión CinemachineImpulseListener para sentirlo.</summary>
+    /// <summary>Usa el impulso global de CombatFeedback; 'source' ya no es obligatorio.</summary>
     public static void Shake(CinemachineImpulseSource source, float force)
     {
-        if (source != null && force > 0f)
-            source.GenerateImpulse(force);
+        CombatFeedback.ShakeAnyMode(force);
     }
 
     public static void Rumble(float low, float high, float duration)

@@ -49,6 +49,15 @@ public class CameraDirector : MonoBehaviour
         }
 
         registry[id] = cam;
+        EnsureImpulseListener(cam);
+    }
+
+    private static void EnsureImpulseListener(CinemachineCamera cam)
+    {
+        if (cam.GetComponent<CinemachineImpulseListener>() != null) return;
+
+        var listener = cam.gameObject.AddComponent<CinemachineImpulseListener>();
+        listener.ChannelMask = -1;
     }
 
     public static void Unregister(int id, CinemachineCamera cam)
@@ -130,6 +139,7 @@ public class CameraDirector : MonoBehaviour
 
     public void RegisterPlayerCamera(CinemachineCamera cam)
     {
+        if (cam != null) EnsureImpulseListener(cam);
         gameplayCamera = cam;
 
         gameplayCamera.Priority = gameplayPriority;

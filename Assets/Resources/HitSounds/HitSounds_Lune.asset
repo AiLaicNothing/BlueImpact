@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f88660eabde8486e970afdb5046b7544, type: 3}
+  m_Name: HitSounds_Lune
+  m_EditorClassIdentifier: 
+  character: {fileID: 11400000, guid: 39dd7570c6d3fd546b3e3b0abb40e548, type: 2}
+  layers:
+  - name: Brillo
+    clips:
+    - {fileID: 8300000, guid: 498d8e03156348dcaafbd30e42311391, type: 3}
+    - {fileID: 8300000, guid: 86a04a84f2b445b3a55b03347c36f55a, type: 3}
+    - {fileID: 8300000, guid: 2df525c07f5848069b0d609b91dd08ab, type: 3}
+    - {fileID: 8300000, guid: 9f7ff69fd9364994bb7b3200516fc582, type: 3}
+    - {fileID: 8300000, guid: d57d988c692a452284ad50cdb4605a56, type: 3}
+    - {fileID: 8300000, guid: 2054f229298f48db98dd19fe5d59bd1a, type: 3}
+    - {fileID: 8300000, guid: 92a7091d5e44495f8a50295b328d78ab, type: 3}
+    - {fileID: 8300000, guid: e3d3aab3312f41caad1ee23747a50518, type: 3}
+    pitch: {x: 0.95, y: 1.1}
+    volume: {x: 0.4, y: 0.5}
+    delay: 0
+    onNormal: 1
+    onHeavy: 1
+    onKill: 1
+  - name: Impacto
+    clips:
+    - {fileID: 8300000, guid: 07a0d698adc94fa7af55878915aed7c5, type: 3}
+    - {fileID: 8300000, guid: c26f8cffa3c34300a5a94165dbba2947, type: 3}
+    - {fileID: 8300000, guid: 4bd9801c2ca7414cb91dee3d0e30a706, type: 3}
+    - {fileID: 8300000, guid: 4954eea49ee742dc9dd7da8c5d123226, type: 3}
+    pitch: {x: 0.93, y: 1.07}
+    volume: {x: 0.85, y: 1}
+    delay: 0
+    onNormal: 1
+    onHeavy: 1
+    onKill: 1
+  - name: Resonancia
+    clips:
+    - {fileID: 8300000, guid: 93ee92783a74420f803574c9c914a08a, type: 3}
+    - {fileID: 8300000, guid: f80df116d3f2444d8a040b69c52a4482, type: 3}
+    - {fileID: 8300000, guid: 1756d6bfbf59465d8bf13fb94e7540b6, type: 3}
+    - {fileID: 8300000, guid: 39580b0dfadc461a8c83b80a51579087, type: 3}
+    - {fileID: 8300000, guid: e2cbd287bf26476592677ae55153e62b, type: 3}
+    pitch: {x: 0.9, y: 1.05}
+    volume: {x: 0.6, y: 0.75}
+    delay: 0
+    onNormal: 0
+    onHeavy: 1
+    onKill: 1
+  weightPitch: {x: 1, y: 0.96, z: 0.92}
+  weightVolume: {x: 0.85, y: 1, z: 1.1}
+  spatialBlend: 0.5
+  minDistance: 4
+  maxDistance: 30
+  maxHitsPerWindow: 3
+  window: 0.05
+  extraHitVolume: 0.5

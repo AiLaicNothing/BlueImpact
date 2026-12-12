@@ -27,7 +27,7 @@ public class PressurePlate : MonoBehaviour, IActivator
     [SerializeField] private AudioClip pressClip;       // piedra que baja
     [SerializeField] private AudioClip releaseClip;     // piedra que sube
 
-    [Header("Sacudida y vibración (solo si la pisa el jugador)")]
+    [Header("Sacudida (más suave si la pisa una caja) y vibración (solo jugador)")]
     [SerializeField] private CinemachineImpulseSource impulseSource;
     [SerializeField] private float pressShake = 0.2f;
     [SerializeField] private bool gamepadRumble = true;
@@ -67,11 +67,9 @@ public class PressurePlate : MonoBehaviour, IActivator
             PuzzleFeedback.Play(pressClip, transform.position, audioSource);
             UpdateLight(true);
 
-            if (other.CompareTag(playerTag))
-            {
-                PuzzleFeedback.Shake(impulseSource, pressShake);
-                if (gamepadRumble) PuzzleFeedback.Rumble(0.4f, 0.1f, 0.12f);
-            }
+            bool byPlayer = other.CompareTag(playerTag);
+            PuzzleFeedback.Shake(impulseSource, byPlayer ? pressShake : pressShake * 0.6f);
+            if (gamepadRumble && byPlayer) PuzzleFeedback.Rumble(0.4f, 0.1f, 0.12f);
         }
 
         receiver?.Evaluate();

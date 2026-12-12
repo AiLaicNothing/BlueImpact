@@ -36,6 +36,20 @@ public class Soundtrack_Manager : MonoBehaviour
     [Header("Optional")]
     [SerializeField] private Soundtrack startingTrack;
 
+    [Header("Combat")]
+    [Tooltip("Música de combate para emboscadas que no tienen su propio track.")]
+    [SerializeField] private Soundtrack defaultCombatTrack;
+
+    [System.Serializable]
+    public class SceneTrack
+    {
+        public string sceneName;
+        public Soundtrack track;
+    }
+
+    [Header("Music per zone (teleport / respawn / cargar partida)")]
+    [SerializeField] private List<SceneTrack> sceneTracks = new List<SceneTrack>();
+
     // One song that is playing, fading in, fading out or waiting to start.
     class Voice
     {
@@ -65,6 +79,7 @@ public class Soundtrack_Manager : MonoBehaviour
     Soundtrack bossTrack;
     Soundtrack currentTrack;
 
+    public Soundtrack DefaultCombatTrack { get { return defaultCombatTrack; } }
     public Soundtrack CurrentTrack { get { return currentTrack; } }
     public Soundtrack ZoneTrack { get { return zoneTrack; } }
     public bool IsBossMusicActive { get { return bossTrack != null; } }
@@ -119,11 +134,39 @@ public class Soundtrack_Manager : MonoBehaviour
         if (bossTrack == null) TransitionTo(track, zoneTransition, silenceGap);
     }
 
+    // Pone la música de la zona donde aparece el jugador (teleport, respawn, cargar partida).
+    public void SetMusicForScene(string sceneName)
+    {
+        if (string.IsNullOrEmpty(sceneName)) return;
+
+        foreach (SceneTrack entry in sceneTracks)
+        {
+            if (entry != null && entry.track != null && entry.sceneName == sceneName)
+            {
+                SetZoneMusic(entry.track);
+                return;
+            }
+        }
+    }
+
+    // Emboscadas: usa su track o, si no tiene, el de combate por defecto.
+    public bool StartCombatMusic(Soundtrack track)
+    {
+        Soundtrack combat = track != null ? track : defaultCombatTrack;
+        if (combat == null) return false;
+
+        StartBossMusic(combat);
+        return true;
+    }
+
     // Switches to boss music, overriding zone music.
     public void StartBossMusic(Soundtrack track)
     {
         if (track == null) return;
         bossTrack = track;
+
+        // Cada combate empieza su música desde el inicio.
+        savedPositions.Remove(track);
         TransitionTo(track, bossStartTransition, silenceGap);
     }
 
@@ -154,6 +197,20 @@ public class Soundtrack_Manager : MonoBehaviour
         // Same music requested again (e.g. two zones share a song): do nothing, no restart.
         if (track == currentTrack) return;
         currentTrack = track;
+
+        // Otro Soundtrack con el mismo clip (ej. dos zonas con la misma canción): sigue sonando sin reiniciar.
+        if (track != null && track.clip != null)
+        {
+            foreach (Voice v in voices)
+            {
+                if (v.track != track && v.track != null && v.track.clip == track.clip && v.target > 0f)
+                {
+                    v.track = track;
+                    v.source.loop = track.loop;
+                    break;
+                }
+            }
+        }
 
         bool cut = style == MusicTransition.Cut;
 

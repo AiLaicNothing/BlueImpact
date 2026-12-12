@@ -125,6 +125,8 @@ public class RespawnManager : MonoBehaviour
         // Teletransportar al jugador al punto de spawn.
         TeleportTo(targetPosition, targetRotation);
 
+        if (Soundtrack_Manager.IsAvailable) Soundtrack_Manager.Instance.SetMusicForScene(targetSceneName);
+
         PlayerControl playerControl = player.GetComponent<PlayerControl>();
 
         if (playerControl != null)

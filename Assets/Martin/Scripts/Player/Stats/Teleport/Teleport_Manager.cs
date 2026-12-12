@@ -153,6 +153,8 @@ public class Teleport_Manager : MonoBehaviour
             if (!isCheat)
                 Checkpoints_Manager.Instance.SetActiveCheckpoint(checkpoint);
 
+            if (Soundtrack_Manager.IsAvailable) Soundtrack_Manager.Instance.SetMusicForScene(sceneName);
+
             Debug.Log($"[Teleport] Teleported to '{checkpointID}' in '{sceneName}' (cheat: {isCheat}).");
 
             yield return null;

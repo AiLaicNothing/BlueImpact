@@ -25,6 +25,14 @@ public static class CombatFeedback
         impulse.GenerateImpulse(force);
     }
 
+    public static void ShakeAnyMode(float force)
+    {
+        if (!ShakeEnabled || force <= 0f) return;
+
+        EnsureImpulse();
+        impulse.GenerateImpulse(force);
+    }
+
     public static void Rumble(float low, float high, float duration)
     {
         if (!RumbleEnabled || !InGameplay()) return;

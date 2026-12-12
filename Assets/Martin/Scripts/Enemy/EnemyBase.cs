@@ -516,6 +516,7 @@ public class EnemyBase : MonoBehaviour, IDamageable
             if (damage > 0f)
             {
                 HitStop.Trigger(killHitStopDuration, force: true);
+                HitSound.Play(transform.position, HitWeight.Kill);
                 CombatFeedback.Shake(killShake);
                 CombatFeedback.Rumble(killRumble.x, killRumble.y, killRumble.z);
             }
@@ -531,6 +532,7 @@ public class EnemyBase : MonoBehaviour, IDamageable
         if (damage > 0f)
         {
             HitStop.Trigger(canUseAttackForces ? heavyHitStopDuration : hitStopDuration);
+            HitSound.Play(transform.position, canUseAttackForces ? HitWeight.Heavy : HitWeight.Normal);
             CombatFeedback.Shake(canUseAttackForces ? heavyHitShake : hitShake);
             CombatFeedback.Rumble(hitRumble.x, hitRumble.y, hitRumble.z);
         }

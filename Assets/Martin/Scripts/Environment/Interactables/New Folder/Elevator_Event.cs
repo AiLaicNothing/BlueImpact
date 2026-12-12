@@ -13,12 +13,36 @@ public class Elevator_Event : MonoBehaviour
     [SerializeField] private Transform plattform;
     [SerializeField] private float moveSpeed = 2f;
     [SerializeField] private float reachThreshold = 0.05f;
+    [Tooltip("Metros al inicio y al final del recorrido en los que acelera / frena.")]
+    [SerializeField] private float easeDistance = 1.5f;
+    [Range(0.05f, 1f)]
+    [SerializeField] private float minSpeedFactor = 0.2f;
+    [Tooltip("Distancia del rayo hacia abajo para saber si el jugador está parado en la plataforma.")]
+    [SerializeField] private float riderCheckDistance = 1.5f;
 
-    [Header("Downward Distance From Starting Position")]
+    [Header("Trigger")]
+    [Tooltip("Segundos tras llegar antes de que el trigger pueda volver a moverlo.")]
+    [SerializeField] private float retriggerDelay = 1f;
+
+    [Header("Inicio")]
+    [Tooltip("Piso donde arranca la primera vez (sin emboscada). Con emboscada siempre arranca arriba.")]
+    [SerializeField] private bool startAtTop = true;
+
+    [Header("Floors (si están asignados, mandan sobre las distancias)")]
+    [SerializeField] private Transform upperPos;
+    [SerializeField] private Transform lowerPos;
+    [Tooltip("Opcional. Si está vacío, la emboscada se hace en la proporción ambushPosY / bottomPosY del recorrido.")]
+    [SerializeField] private Transform ambushPos;
+
+    [Header("Downward Distance From Starting Position (si no hay floors)")]
     [SerializeField] private float ambushPosY = 30f;
     [SerializeField] private float bottomPosY = 60f;
 
     [Header("Ambush")]
+    [Tooltip("Desmarcado: elevador normal desde el inicio (sin emboscada, sube y baja libre).")]
+    [SerializeField] private bool useAmbush = true;
+    [Tooltip("Música del combate. Vacío = música de combate por defecto del Soundtrack_Manager.")]
+    [SerializeField] private Soundtrack ambushTrack;
     [SerializeField] private GameObject[] wave1_enemies;
     [SerializeField] private GameObject[] wave2_enemies;
     [SerializeField] private Transform[] spawnPoints;
@@ -41,6 +65,12 @@ public class Elevator_Event : MonoBehaviour
     private bool isAtTop = true;
 
     private bool requestedTop;
+
+    private bool ambushMusicPlaying;
+
+    private int playersInside;
+    private bool waitForExit;
+    private float rearmTime;
 
     private Coroutine eventRoutine;
     private Coroutine freeMoveRoutine;
@@ -85,6 +115,7 @@ public class Elevator_Event : MonoBehaviour
             StopAllCoroutines();
 
             ClearSpawnedEnemies();
+            EndAmbushMusic();
 
             eventRoutine = null;
             freeMoveRoutine = null;
@@ -99,8 +130,8 @@ public class Elevator_Event : MonoBehaviour
         if (plattform == null) return;
 
         // Default state for the first visit.
-        ambushCompleted = false;
-        isAtTop = true;
+        ambushCompleted = !useAmbush;
+        isAtTop = StartsAtTop;
 
         if (Event_Manager.Instance != null &&
             eventData != null &&
@@ -108,7 +139,7 @@ public class Elevator_Event : MonoBehaviour
                 eventData,
                 out WorldEvent_State saved))
         {
-            ambushCompleted = saved.completed;
+            ambushCompleted = saved.completed || !useAmbush;
 
             // 0 = Top
             // 1 = Bottom
@@ -120,9 +151,7 @@ public class Elevator_Event : MonoBehaviour
 
         // An unfinished ambush always restarts at the top.
         // A completed ambush restores its last saved floor.
-        float targetDistance = isAtTop ? 0f : bottomPosY;
-
-        SetPlatformY(initialLocalPosition.y - targetDistance);
+        SetPlatformY(isAtTop ? TopY() : BottomY());
 
         eventRunning = false;
         platformMoving = false;
@@ -146,6 +175,14 @@ public class Elevator_Event : MonoBehaviour
         Event_Manager.Instance.SaveState(eventData, ambushCompleted, isAtTop ? 0 : 1);
     }
 
+    private void EndAmbushMusic()
+    {
+        if (!ambushMusicPlaying) return;
+
+        ambushMusicPlaying = false;
+        if (Soundtrack_Manager.IsAvailable) Soundtrack_Manager.Instance.EndBossMusic();
+    }
+
     private void HandlePlayerDied()
     {
         if (ambushCompleted) return;
@@ -161,10 +198,28 @@ public class Elevator_Event : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.CompareTag("Player"))
-        {
-            ToggleElevator();
-        }
+        if (!other.CompareTag("Player")) return;
+
+        playersInside++;
+
+        // Evita que el elevador se devuelva solo al llegar (el jugador sigue dentro o rebota).
+        if (waitForExit || Time.time < rearmTime) return;
+
+        ToggleElevator();
+    }
+
+    private void OnTriggerExit(Collider other)
+    {
+        if (!other.CompareTag("Player")) return;
+
+        playersInside = Mathf.Max(0, playersInside - 1);
+        if (playersInside == 0) waitForExit = false;
+    }
+
+    private void ArmTriggerAfterArrival()
+    {
+        waitForExit = playersInside > 0;
+        rearmTime = Time.time + retriggerDelay;
     }
 
     public void ActivateElevator()
@@ -225,10 +280,16 @@ public class Elevator_Event : MonoBehaviour
     {
         if (plattform == null) return;
 
-        if (!ambushCompleted || eventRoutine != null) return;
+        if (eventRoutine != null) return;
 
-        float distanceDown = goToTop ? 0f : bottomPosY;
-        float targetY = initialLocalPosition.y - distanceDown;
+        // Antes de completar la emboscada, llamarlo hacia abajo arranca el evento.
+        if (!ambushCompleted)
+        {
+            if (!goToTop) ToggleElevator();
+            return;
+        }
+
+        float targetY = goToTop ? TopY() : BottomY();
 
         // If already moving toward the same destination,
         // ignore the repeated command.
@@ -258,12 +319,17 @@ public class Elevator_Event : MonoBehaviour
         Debug.Log("[ElevetorEvent] Event started.");
 
         // Descend to the ambush area.
-        yield return MovePlatformTo(ambushPosY);
+        yield return MovePlatformTo(AmbushY());
 
         Debug.Log("[ElevetorEvent] Starting ambush.");
 
+        if (Soundtrack_Manager.IsAvailable)
+            ambushMusicPlaying = Soundtrack_Manager.Instance.StartCombatMusic(ambushTrack);
+
         // Wait until all enemy waves are cleared.
         yield return Ambush();
+
+        EndAmbushMusic();
 
         // Encuentro completado: sus kills dejan de revertirse.
         LevelObjectiveManager.Instance?.CommitEncounter(LevelObjectiveManager.PathOf(transform));
@@ -271,7 +337,7 @@ public class Elevator_Event : MonoBehaviour
         Debug.Log("[ElevetorEvent] Ambush cleared. Moving to bottom.");
 
         //Continue to the bottom.
-        yield return MovePlatformTo(bottomPosY);
+        yield return MovePlatformTo(BottomY());
 
         //Permanently complete the encounter.
         ambushCompleted = true;
@@ -282,6 +348,7 @@ public class Elevator_Event : MonoBehaviour
 
         eventRunning = false;
         eventRoutine = null;
+        ArmTriggerAfterArrival();
 
         Debug.Log("[ElevetorEvent] Event completed.");
     }
@@ -289,11 +356,9 @@ public class Elevator_Event : MonoBehaviour
 
     private IEnumerator FreeMove(bool goToTop)
     {
-        float distanceDown = goToTop ? 0f : bottomPosY;
-
         Debug.Log(goToTop ? "[ElevetorEvent] Going up." : "[ElevetorEvent] Going down.");
 
-        yield return MovePlatformTo(distanceDown);
+        yield return MovePlatformTo(goToTop ? TopY() : BottomY());
 
         // Update state only after reaching the destination.
         isAtTop = goToTop;
@@ -303,36 +368,94 @@ public class Elevator_Event : MonoBehaviour
 
         eventRunning = false;
         freeMoveRoutine = null;
+        ArmTriggerAfterArrival();
     }
 
     // =========================
     // MOVEMENT
     // =========================
 
-    private IEnumerator MovePlatformTo(float distanceDown)
+    private IEnumerator MovePlatformTo(float targetY)
     {
         if (plattform == null) yield break;
 
         platformMoving = true;
 
-        // All destinations use the original TOP
-        // position as their reference.
-        float targetY = initialLocalPosition.y - distanceDown;
+        float startY = plattform.localPosition.y;
 
+        // Se mueve en el paso de física para ir sincronizado con el Rigidbody del jugador.
         while (Mathf.Abs(plattform.localPosition.y - targetY) > reachThreshold)
         {
-            Vector3 currentPosition = plattform.localPosition;
+            yield return new WaitForFixedUpdate();
 
-            float newY = Mathf.MoveTowards(currentPosition.y, targetY, Mathf.Max(0.01f, moveSpeed) * Time.deltaTime);
+            float y = plattform.localPosition.y;
+            float edge = Mathf.Min(Mathf.Abs(y - startY), Mathf.Abs(targetY - y));
+            float ease = easeDistance > 0f ? Mathf.Clamp(edge / easeDistance, minSpeedFactor, 1f) : 1f;
 
-            plattform.localPosition = new Vector3(currentPosition.x, newY, currentPosition.z);
+            float newY = Mathf.MoveTowards(y, targetY, Mathf.Max(0.01f, moveSpeed) * ease * Time.fixedDeltaTime);
 
-            yield return null;
+            MovePlatformAndRider(newY);
         }
 
-        SetPlatformY(targetY);
+        MovePlatformAndRider(targetY);
 
         platformMoving = false;
+    }
+
+    // El jugador sobrescribe su velocidad cada FixedUpdate, así que hay que llevarlo con la plataforma.
+    private void MovePlatformAndRider(float newLocalY)
+    {
+        Rigidbody rider = GetRider();
+        Vector3 before = plattform.position;
+
+        SetPlatformY(newLocalY);
+
+        if (rider != null) rider.position += plattform.position - before;
+    }
+
+    private Rigidbody GetRider()
+    {
+        PlayerControl player = PlayerSpawn_Manager.Instance != null ? PlayerSpawn_Manager.Instance.CurrentPlayerControl : null;
+        if (player == null || player.Rb == null) return null;
+
+        Vector3 origin = player.Rb.position + Vector3.up * 0.5f;
+
+        if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, riderCheckDistance, ~0, QueryTriggerInteraction.Ignore) &&
+            hit.collider.transform.IsChildOf(plattform))
+        {
+            return player.Rb;
+        }
+
+        return null;
+    }
+
+    // Alturas en el espacio local del padre de la plataforma.
+    private bool StartsAtTop => useAmbush || startAtTop;
+
+    // Sin floors asignados, la posición del editor es el piso de inicio.
+    private float ReferenceTopY => initialLocalPosition.y + (StartsAtTop ? 0f : bottomPosY);
+
+    private float TopY() => upperPos != null ? LocalY(upperPos) : ReferenceTopY;
+
+    private float BottomY() => lowerPos != null ? LocalY(lowerPos) : ReferenceTopY - bottomPosY;
+
+    private float AmbushY()
+    {
+        if (ambushPos != null) return LocalY(ambushPos);
+
+        if (upperPos != null || lowerPos != null)
+        {
+            float t = bottomPosY > 0f ? Mathf.Clamp01(ambushPosY / bottomPosY) : 0.5f;
+            return Mathf.Lerp(TopY(), BottomY(), t);
+        }
+
+        return ReferenceTopY - ambushPosY;
+    }
+
+    private float LocalY(Transform point)
+    {
+        Transform parent = plattform.parent;
+        return parent != null ? parent.InverseTransformPoint(point.position).y : point.position.y;
     }
 
     private void SetPlatformY(float targetY)
@@ -349,7 +472,7 @@ public class Elevator_Event : MonoBehaviour
     // Para LevelObjectiveManager: enemigos contables de ambas oleadas.
     public int CountLevelEnemies()
     {
-        if (!countsForLevel) return 0;
+        if (!countsForLevel || !useAmbush) return 0;
 
         int n = 0;
         foreach (GameObject g in wave1_enemies) if (g != null) n++;
@@ -486,6 +609,7 @@ public class Elevator_Event : MonoBehaviour
         platformMoving = false;
 
         ClearSpawnedEnemies();
+        EndAmbushMusic();
 
         // Restore the original state for a new attempt.
         ambushCompleted = false;
@@ -494,6 +618,7 @@ public class Elevator_Event : MonoBehaviour
         if (plattform != null)
         {
             plattform.localPosition = initialLocalPosition;
+            SetPlatformY(TopY());
         }
 
         // Do not save completion here.

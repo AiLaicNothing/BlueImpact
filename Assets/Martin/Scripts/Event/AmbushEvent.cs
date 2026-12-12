@@ -511,10 +511,9 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
     // vuelve sola la música de la zona.
     private void StartAmbushMusic()
     {
-        if (ambushTrack == null || !Soundtrack_Manager.IsAvailable) return;
+        if (!Soundtrack_Manager.IsAvailable) return;
 
-        Soundtrack_Manager.Instance.StartBossMusic(ambushTrack);
-        ambushMusicPlaying = true;
+        ambushMusicPlaying = Soundtrack_Manager.Instance.StartCombatMusic(ambushTrack);
     }
 
     private void EndAmbushMusic()
