@@ -58,10 +58,13 @@ MonoBehaviour:
     camera: {fileID: 0}
     cameraID: 104
     duration: 1.75
+    holdUntilReleased: 0
     activePriority: 100
     inactivePriority: -10
     followTarget: {fileID: 0}
     lookAtTarget: {fileID: 0}
+    followPlayer: 0
+    lookAtPlayer: 0
     overrideBlendIn: 1
     blendIn:
       Style: 1
@@ -87,6 +90,19 @@ MonoBehaviour:
     pausePlayer: 1
     mutePlayerAudio: 1
   failCooldownDuration: 3
+  feedbackPoint: {fileID: 0}
+  progressAtPlayer: 1
+  progressClip: {fileID: 0}
+  solvedClip: {fileID: 0}
+  failClip: {fileID: 0}
+  impulseSource: {fileID: 0}
+  solvedShake: 0.8
+  failShake: 0.5
+  gamepadRumble: 1
+  showToasts: 1
+  solvedMessage: "\xA1Mecanismo activado!"
+  failMessage: "Combinaci\xF3n incorrecta..."
+  progressFormat: Mecanismo {0}/{1}
 --- !u!1 &1140414329327810818
 GameObject:
   m_ObjectHideFlags: 0
@@ -551,9 +567,19 @@ MonoBehaviour:
   axis: 1
   moveDistance: 10
   moveSpeed: 3
+  startsOpen: 0
+  startDelay: 0.3
+  easeMovement: 1
   audioSource: {fileID: 0}
   openClip: {fileID: 0}
   closeClip: {fileID: 0}
+  moveLoopClip: {fileID: 0}
+  stopClip: {fileID: 0}
+  impulseSource: {fileID: 0}
+  startShake: 0.3
+  stopShake: 0.6
+  gamepadRumble: 1
+  dustParticles: {fileID: 0}
 --- !u!1 &7431416035909409047
 GameObject:
   m_ObjectHideFlags: 0
@@ -827,6 +853,14 @@ PrefabInstance:
     - target: {fileID: 1088443834077482962, guid: aed3ae6e882901444b9671f6f6fbe867, type: 3}
       propertyPath: audioSource
       value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 1088443834077482962, guid: aed3ae6e882901444b9671f6f6fbe867, type: 3}
+      propertyPath: pickupSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 13a4195a1a278164585404270d3785df, type: 3}
+    - target: {fileID: 1088443834077482962, guid: aed3ae6e882901444b9671f6f6fbe867, type: 3}
+      propertyPath: destroyOnPickup
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1088443834077482962, guid: aed3ae6e882901444b9671f6f6fbe867, type: 3}
       propertyPath: skillsByCharacter.Array.data[0].skill
