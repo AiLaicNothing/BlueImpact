@@ -28,6 +28,7 @@ public class BloodMoon : MonoBehaviour
     [SerializeField] private Vector3 vfxOffset;
     [SerializeField] private ParticleSystem starsVfx;
     [SerializeField] private TrailRenderer trailVfx;
+    [SerializeField] private Vector3 landOffset;
 
     [SerializeField] private LayerMask enemyLayer;
 
@@ -112,7 +113,7 @@ public class BloodMoon : MonoBehaviour
     {
         if (Physics.Raycast(transform.position, Vector3.down, out RaycastHit hit, groundCheckDistance, groundLayer))
         {
-            transform.position = hit.point;
+            transform.position = hit.point + landOffset;
             Land();
         }
     }
@@ -120,7 +121,7 @@ public class BloodMoon : MonoBehaviour
     void Land()
     {
         hasLanded = true;
-
+        DealDamage();
         // stop movement
         rb.linearVelocity = Vector3.zero;
         rb.useGravity = false;
@@ -137,11 +138,11 @@ public class BloodMoon : MonoBehaviour
         Destroy(vfxPrefab, duration);
         while (timer < duration)
         {
-            DealDamage();
-
 
             yield return new WaitForSeconds(tickRate);
+            DealDamage();
 
+            radius += 1;
             timer += tickRate;
         }
 
@@ -178,5 +179,11 @@ public class BloodMoon : MonoBehaviour
                 dmg.TakeDamage(info);
             }
         }
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.red;
+        Gizmos.DrawWireSphere(transform.position + vfxOffset, radius);
     }
 }
