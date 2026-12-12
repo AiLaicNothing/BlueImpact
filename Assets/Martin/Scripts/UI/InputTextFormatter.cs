@@ -172,6 +172,7 @@ public class InputTextFormatter : MonoBehaviour
             }
             else if (TryGetKeyboardComposite(action, bindingGroup, out string compositeName))
             {
+                compositeName = FriendlyKeyName(compositeName, compact);
                 buttonName = compact ? compositeName : FormatKey(compositeName);
             }
             else
@@ -184,6 +185,7 @@ public class InputTextFormatter : MonoBehaviour
                 if (string.IsNullOrWhiteSpace(buttonName))
                     buttonName = GetDisplayByDevice(action, UsingGamepad());
 
+                if (!UsingGamepad()) buttonName = FriendlyKeyName(buttonName, compact);
                 if (!UsingGamepad() && !compact) buttonName = FormatKey(buttonName);
             }
 
@@ -201,6 +203,87 @@ public class InputTextFormatter : MonoBehaviour
     // =========================
     // MANDO: iconos
     // =========================
+
+    // Nombres del Input System (LMB, RMB, Left Shift...) a texto que entienda cualquier jugador.
+    // Valor: (normal, compacto para etiquetas pequeñas).
+    private static readonly Dictionary<string, (string full, string shortName)> FriendlyKeys =
+        new(StringComparer.OrdinalIgnoreCase)
+    {
+        { "LMB", ("Clic izquierdo", "Clic izq.") },
+        { "Left Button", ("Clic izquierdo", "Clic izq.") },
+        { "RMB", ("Clic derecho", "Clic der.") },
+        { "Right Button", ("Clic derecho", "Clic der.") },
+        { "MMB", ("Clic de la rueda", "Rueda") },
+        { "Middle Button", ("Clic de la rueda", "Rueda") },
+        { "Forward", ("Botón lateral del mouse (adelante)", "Lateral 2") },
+        { "Back", ("Botón lateral del mouse (atrás)", "Lateral 1") },
+        { "Scroll", ("Rueda del mouse", "Rueda") },
+        { "Scroll Up", ("Rueda del mouse arriba", "Rueda arriba") },
+        { "Scroll Down", ("Rueda del mouse abajo", "Rueda abajo") },
+        { "Space", ("Espacio", "Espacio") },
+        { "Left Shift", ("Shift", "Shift") },
+        { "Right Shift", ("Shift", "Shift") },
+        { "Left Ctrl", ("Ctrl", "Ctrl") },
+        { "Right Ctrl", ("Ctrl", "Ctrl") },
+        { "Control", ("Ctrl", "Ctrl") },
+        { "Left Alt", ("Alt", "Alt") },
+        { "Right Alt", ("Alt", "Alt") },
+        { "Escape", ("Esc", "Esc") },
+        { "Return", ("Enter", "Enter") },
+        { "Backspace", ("Retroceso", "Retroceso") },
+        { "Delete", ("Supr", "Supr") },
+        { "Caps Lock", ("Bloq Mayús", "Mayús") },
+        { "Up Arrow", ("Flecha arriba", "Arriba") },
+        { "Down Arrow", ("Flecha abajo", "Abajo") },
+        { "Left Arrow", ("Flecha izquierda", "Izq.") },
+        { "Right Arrow", ("Flecha derecha", "Der.") },
+
+        // Nombres que da Windows en español según la distribución del teclado.
+        { "Barra espaciadora", ("Espacio", "Espacio") },
+        { "Intro", ("Enter", "Enter") },
+        { "Entrar", ("Enter", "Enter") },
+        { "Tabulador", ("Tab", "Tab") },
+        { "Control derecho", ("Ctrl", "Ctrl") },
+        { "Control izquierdo", ("Ctrl", "Ctrl") },
+        { "Alt Gr", ("Alt Gr", "Alt Gr") },
+        { "Bloq Mayús", ("Bloq Mayús", "Mayús") },
+        { "Bloq Mayus", ("Bloq Mayús", "Mayús") },
+        { "Flecha arriba", ("Flecha arriba", "Arriba") },
+        { "Flecha abajo", ("Flecha abajo", "Abajo") },
+        { "Flecha izquierda", ("Flecha izquierda", "Izq.") },
+        { "Flecha derecha", ("Flecha derecha", "Der.") },
+    };
+
+    // "Mayúsculas", "Mayusculas", "Mayús", "Mayúsculas derecha"... = Shift (no Bloq Mayús).
+    private static bool IsShiftName(string key)
+    {
+        string k = key.ToLowerInvariant().Replace('ú', 'u');
+        return k.StartsWith("mayus") || k.EndsWith("shift");
+    }
+
+    // Traduce cada parte ("LMB", "W/A/S/D", "Q | LMB") y deja igual lo que no conoce.
+    private static string FriendlyKeyName(string display, bool compact)
+    {
+        if (string.IsNullOrWhiteSpace(display)) return display;
+
+        string[] options = display.Split(new[] { " | " }, StringSplitOptions.None);
+
+        for (int i = 0; i < options.Length; i++)
+        {
+            string[] parts = options[i].Split('/');
+
+            for (int j = 0; j < parts.Length; j++)
+            {
+                string key = parts[j].Trim();
+                if (FriendlyKeys.TryGetValue(key, out var names)) parts[j] = compact ? names.shortName : names.full;
+                else if (IsShiftName(key)) parts[j] = "Shift";
+            }
+
+            options[i] = string.Join("/", parts);
+        }
+
+        return string.Join(" | ", options);
+    }
 
     private string FormatKey(string key)
     {

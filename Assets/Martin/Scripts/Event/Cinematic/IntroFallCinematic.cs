@@ -22,9 +22,16 @@ public class IntroFallCinematic : MonoBehaviour
         [Range(0f, 1f)] public float volume = 1f;
 
         [Space]
-        [Tooltip("Optional camera shake (Cinemachine Impulse Source).")]
+        [Tooltip("Optional. Empty = uses the global shake (CombatFeedback).")]
         public CinemachineImpulseSource impulse;
+        [Tooltip("0 = no shake.")]
         public float impulseForce = 1f;
+
+        [Space]
+        [Tooltip("Gamepad rumble (0 = off).")]
+        [Range(0f, 1f)] public float gamepadLow;
+        [Range(0f, 1f)] public float gamepadHigh;
+        [Min(0f)] public float gamepadDuration;
     }
 
     [Header("Save")]
@@ -87,6 +94,12 @@ public class IntroFallCinematic : MonoBehaviour
     [Header("FX")]
     [SerializeField] private CinematicFx rumble = new();
     [SerializeField] private CinematicFx impact = new();
+    [Tooltip("Keep shaking the camera during the whole Rumble Duration (instead of a single impulse).")]
+    [SerializeField] private bool sustainRumbleShake = true;
+    [SerializeField, Min(0.05f)] private float rumbleShakeInterval = 0.15f;
+    [Tooltip("Used when the FX gamepad values are 0. X = low, Y = high, Z = duration (rumble: Z is ignored, it lasts the Rumble Duration).")]
+    [SerializeField] private Vector3 defaultRumbleGamepad = new(0.25f, 0.15f, 0f);
+    [SerializeField] private Vector3 defaultImpactGamepad = new(0.8f, 0.6f, 0.35f);
 
     [Header("Dialogue")]
     [Tooltip("If assigned, used instead of the inline dialogue.")]
@@ -126,6 +139,7 @@ public class IntroFallCinematic : MonoBehaviour
     private Vector3 fallStartPosition;
     private bool hasFallPath;
     private bool isPlaying;
+    private Coroutine shakeRoutine;
 
     public bool IsPlaying => isPlaying;
 
@@ -239,8 +253,9 @@ public class IntroFallCinematic : MonoBehaviour
         if (blend + delayBeforeRumble > 0f) yield return new WaitForSeconds(blend + delayBeforeRumble);
 
         // STEP 3: Rumble + smoke.
-        PlayFx(rumble);
+        PlayFx(rumble, rumbleDuration, defaultRumbleGamepad, sustainRumbleShake);
         if (rumbleDuration > 0f) yield return new WaitForSeconds(rumbleDuration);
+        StopSustainedShake();
 
         // STEP 4: Fall.
         if (debug) Debug.Log($"[IntroFallCinematic] Falling from {fallStartPosition} to {landingPosition}.", this);
@@ -254,7 +269,7 @@ public class IntroFallCinematic : MonoBehaviour
         SetAnimatorTrigger(landTrigger);
         EndScriptedMotion();
         isAirborne = false;
-        PlayFx(impact);
+        PlayFx(impact, 0f, defaultImpactGamepad, false);
         onPlayerLanded?.Invoke();
 
         if (debug)
@@ -602,7 +617,7 @@ public class IntroFallCinematic : MonoBehaviour
     // FX
     // =========================
 
-    private void PlayFx(CinematicFx fx)
+    private void PlayFx(CinematicFx fx, float sustainTime, Vector3 defaultGamepad, bool sustain)
     {
         if (fx == null) return;
 
@@ -615,9 +630,52 @@ public class IntroFallCinematic : MonoBehaviour
             if (fx.vfxLifetime > 0f) Destroy(vfx, fx.vfxLifetime);
         }
 
-        if (fx.sfx != null) AudioSource.PlayClipAtPoint(fx.sfx, position, fx.volume);
+        // Goes through the SFX mixer group, so it follows the effects volume.
+        if (fx.sfx != null) PuzzleFeedback.Play(fx.sfx, position, null, fx.volume);
 
+        if (fx.impulseForce > 0f)
+        {
+            Shake(fx);
+
+            if (sustain && sustainTime > 0f)
+            {
+                StopSustainedShake();
+                shakeRoutine = StartCoroutine(SustainShake(fx, sustainTime));
+            }
+        }
+
+        bool customPad = fx.gamepadLow > 0f || fx.gamepadHigh > 0f;
+        float low = customPad ? fx.gamepadLow : defaultGamepad.x;
+        float high = customPad ? fx.gamepadHigh : defaultGamepad.y;
+        float padTime = sustain && sustainTime > 0f ? sustainTime : (customPad ? fx.gamepadDuration : defaultGamepad.z);
+
+        if ((low > 0f || high > 0f) && padTime > 0f) PuzzleFeedback.Rumble(low, high, padTime);
+    }
+
+    private static void Shake(CinematicFx fx)
+    {
         if (fx.impulse != null) fx.impulse.GenerateImpulse(fx.impulseForce);
+        else CombatFeedback.ShakeAnyMode(fx.impulseForce);
+    }
+
+    private IEnumerator SustainShake(CinematicFx fx, float duration)
+    {
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            yield return new WaitForSeconds(rumbleShakeInterval);
+            elapsed += rumbleShakeInterval;
+            Shake(fx);
+        }
+
+        shakeRoutine = null;
+    }
+
+    private void StopSustainedShake()
+    {
+        if (shakeRoutine != null) StopCoroutine(shakeRoutine);
+        shakeRoutine = null;
     }
 
     // =========================
@@ -662,6 +720,7 @@ public class IntroFallCinematic : MonoBehaviour
     {
         if (routine != null) StopCoroutine(routine);
         routine = null;
+        StopSustainedShake();
 
         if (DialogueSystem.Instance != null && DialogueSystem.Instance.IsPlaying)
         {
