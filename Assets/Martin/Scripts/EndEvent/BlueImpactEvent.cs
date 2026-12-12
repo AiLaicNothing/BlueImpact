@@ -68,7 +68,7 @@ public class BlueImpactEvent : MonoBehaviour
     [Header("Game Jolt Ranking")]
     [SerializeField] private int leaderboardTableID = 1140498;
     [SerializeField] private float scoreSendTimeout = 10f;
-    [SerializeField] private int deathLeaderboardTableID = 0;
+    [SerializeField] private int deathLeaderboardTableID = 1143263;
     // gamejolt
 
     private PlayerControl playerControl;
