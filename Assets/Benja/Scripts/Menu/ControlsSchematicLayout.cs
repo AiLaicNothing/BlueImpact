@@ -246,7 +246,7 @@ public static class ControlsSchematicLayout
     /// <summary>Nombre corto de un binding según el tipo de control.</summary>
     public static string GetDisplayName(string path, ControlScheme scheme)
     {
-        if (string.IsNullOrEmpty(path)) return "Sin asignar";
+        if (string.IsNullOrEmpty(path)) return Loc.T("Sin asignar");
 
         string key = Normalize(path);
         int slash = key.IndexOf('/');
@@ -256,12 +256,12 @@ public static class ControlsSchematicLayout
             ? (scheme == ControlScheme.PlayStation ? PlayStationNames : XboxNames)
             : KeyboardNames;
 
-        if (names.TryGetValue(control, out string name)) return name;
+        if (names.TryGetValue(control, out string name)) return Loc.T(name);
 
         if (scheme == ControlScheme.PlayStation && key.StartsWith("gamepad/"))
         {
             string system = PlayStationSystemName(control);
-            if (system != null) return system;
+            if (system != null) return Loc.T(system);
         }
         if (control.Length == 1) return control.ToUpperInvariant();   // letras y números
         if (control.StartsWith("f") && int.TryParse(control.Substring(1), out _)) return control.ToUpperInvariant(); // F1..F12

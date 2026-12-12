@@ -150,11 +150,15 @@ public class PuzzleReceiver : MonoBehaviour
         }
     }
 
+    public static event System.Action<PuzzleReceiver> AnyPuzzleSolved;
+
     public void Evaluate()
     {
         bool wasSolved = _currentState;
 
         EvaluateInternal();
+
+        if (!wasSolved && _currentState) AnyPuzzleSolved?.Invoke(this);
 
         // Ya estaba resuelto: no repetir feedback (en el modo legacy puede desactivarse)
         if (wasSolved) return;

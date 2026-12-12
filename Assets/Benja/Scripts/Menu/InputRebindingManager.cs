@@ -198,8 +198,8 @@ public class InputRebindingManager : MonoBehaviour
                 {
                     // Nombre legible para el aviso "En uso: ...".
                     string shown = b.isPartOfComposite && PartNames.TryGetValue((b.name ?? "").ToLowerInvariant(), out string part)
-                        ? part
-                        : (ActionNames.TryGetValue(otherAction.name, out string act) ? act : otherAction.name);
+                        ? Loc.T(part)
+                        : (ActionNames.TryGetValue(otherAction.name, out string act) ? Loc.T(act) : otherAction.name);
                     return $"{map.name}/{shown}";
                 }
             }
@@ -327,7 +327,7 @@ public class InputRebindingManager : MonoBehaviour
 
     public static string GetDisplayName(string path)
     {
-        if (string.IsNullOrEmpty(path)) return "No asignado";
+        if (string.IsNullOrEmpty(path)) return Loc.T("No asignado");
 
         path = path.Replace("<Keyboard>/", "")
                    .Replace("<Mouse>/", "")
@@ -354,7 +354,7 @@ public class InputRebindingManager : MonoBehaviour
             { "start", "Start" }, { "select", "Select" },
         };
 
-        return nameMap.ContainsKey(path) ? nameMap[path] : path;
+        return nameMap.ContainsKey(path) ? Loc.T(nameMap[path]) : path;
     }
 
     public List<string> GetAllActions()

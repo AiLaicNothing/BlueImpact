@@ -92,8 +92,11 @@ public class Ending_Cinematic : MonoBehaviour
     }
 
     // Cinematica de un final concreto. La llama BlueImpactEvent.
+    public static event Action<EndingType> OnEndingStarted;
+
     public void ShowEnding(EndingType ending)
     {
+        OnEndingStarted?.Invoke(ending);
         EndingClips set = GetClips(ending);
 
         if (set == null || !set.HasAny)

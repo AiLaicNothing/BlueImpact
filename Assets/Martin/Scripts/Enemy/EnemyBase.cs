@@ -12,6 +12,9 @@ public class EnemyBase : MonoBehaviour, IDamageable
 
     public event System.Action<EnemyBase> OnDied;
 
+    public static event System.Action<EnemyBase> AnyEnemyDied;
+    public static event System.Action<EnemyBase> AnyEnemyStaggered;
+
     // false por defecto: boss, summons y spawns sin configurar no cuentan
     public bool CountsForLevel { get; private set; }
     public bool ResetsOnPlayerDeath { get; private set; }
@@ -909,6 +912,7 @@ public class EnemyBase : MonoBehaviour, IDamageable
         isStaggered = true;
         isStunned = true;
         staggerRemaining = StaggerDuration;
+        AnyEnemyStaggered?.Invoke(this);
 
         DisableAgent();
         RefreshBrokenVisual();
@@ -1060,6 +1064,7 @@ public class EnemyBase : MonoBehaviour, IDamageable
         isDead = true;
 
         OnDied?.Invoke(this);
+        AnyEnemyDied?.Invoke(this);
         LevelObjectiveManager.Instance?.NotifyEnemyDied(this);
 
         StopEnemyRoutines();

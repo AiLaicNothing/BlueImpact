@@ -18,6 +18,7 @@ public class KeybindButton : MonoBehaviour
     [SerializeField] private Button resetButton;
 
     private string actionName;
+    private string rawLabel;
     private int bindingIndex;
     private bool isListening = false;
 
@@ -39,6 +40,9 @@ public class KeybindButton : MonoBehaviour
 
     private void Awake()
     {
+        DisableLocalizedText(labelText);
+        DisableLocalizedText(keybindText);
+
         if (button != null)
             button.onClick.AddListener(OnButtonClicked);
 
@@ -52,8 +56,9 @@ public class KeybindButton : MonoBehaviour
     /// </summary>
     public void Initialize(string label, string action, int binding = 0)
     {
+        rawLabel = label;
         if (labelText != null)
-            labelText.text = label;
+            labelText.text = Loc.T(label);
 
         actionName = action;
         bindingIndex = binding;
@@ -88,8 +93,28 @@ public class KeybindButton : MonoBehaviour
 
     private void OnEnable()
     {
+        UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocaleChanged += OnLocaleChanged;
+
+        if (labelText != null && rawLabel != null) labelText.text = Loc.T(rawLabel);
         if (!string.IsNullOrEmpty(actionName) && InputRebindingManager.Instance != null)
             RefreshDisplay();
+    }
+
+    private void OnDisable()
+    {
+        UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocaleChanged -= OnLocaleChanged;
+    }
+
+    private void OnLocaleChanged(UnityEngine.Localization.Locale locale)
+    {
+        if (labelText != null && rawLabel != null) labelText.text = Loc.T(rawLabel);
+        if (!isListening && !string.IsNullOrEmpty(actionName) && InputRebindingManager.Instance != null)
+            RefreshDisplay();
+    }
+
+    private static void DisableLocalizedText(TextMeshProUGUI text)
+    {
+        if (text != null && text.TryGetComponent(out LocalizedText localized)) localized.enabled = false;
     }
 
     private void OnButtonClicked()
@@ -126,7 +151,7 @@ public class KeybindButton : MonoBehaviour
         if (keybindText != null)
         {
             keybindText.color = normalColor;
-            keybindText.text = "Presiona una tecla...";
+            keybindText.text = Loc.T("Presiona una tecla...");
         }
 
         var (success, conflictMessage) = await InputRebindingManager.Instance.RemapActionAsync(actionName, bindingIndex);
@@ -158,7 +183,7 @@ public class KeybindButton : MonoBehaviour
                 : conflictActionName;
 
             keybindText.color = conflictColor;
-            keybindText.text = $"Ya usado: {shortName}";
+            keybindText.text = $"{Loc.T("Ya usado")}: {shortName}";
         }
 
         yield return new WaitForSeconds(2f);

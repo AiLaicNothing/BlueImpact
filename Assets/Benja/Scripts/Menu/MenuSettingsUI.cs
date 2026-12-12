@@ -75,6 +75,21 @@ public class MenuSettingsUI : MonoBehaviour
         // Si existe un esquema de controles en el panel pero no se asignó, usarlo.
         if (controlsSchematic == null)
             controlsSchematic = GetComponentInChildren<ControlsSchematic>(true);
+
+        UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocaleChanged += OnLocaleChanged;
+    }
+
+    private void OnDestroy()
+    {
+        UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocaleChanged -= OnLocaleChanged;
+    }
+
+    private void OnLocaleChanged(UnityEngine.Localization.Locale locale)
+    {
+        if (!isOpen) return;
+        InitializeVideoSettings();
+        InitializeAudioSettings();
+        InitializeControlsSettings();
     }
 
     private void OnDisable()
@@ -187,7 +202,7 @@ public class MenuSettingsUI : MonoBehaviour
 
         // Con confirmación si existe el diálogo; si no, directo.
         if (ConfirmDialogUI.Instance != null)
-            ConfirmDialogUI.Instance.Show("¿Restaurar los ajustes de imagen por defecto?", reset);
+            ConfirmDialogUI.Instance.Show(Loc.T("¿Restaurar los ajustes de imagen por defecto?"), reset);
         else
             reset();
     }
@@ -305,15 +320,15 @@ public class MenuSettingsUI : MonoBehaviour
         var d = s.display;
 
         if (brightnessSlider != null)
-            brightnessSlider.Initialize("Brillo", 0.5f, 1.5f, d.brightness,
+            brightnessSlider.Initialize(Loc.T("Brillo"), 0.5f, 1.5f, d.brightness,
                 v => settingsManager.SetBrightness(v), SettingSlider.DisplayFormat.Percentage0to200);
 
         if (contrastSlider != null)
-            contrastSlider.Initialize("Contraste", 0.5f, 1.5f, d.contrast,
+            contrastSlider.Initialize(Loc.T("Contraste"), 0.5f, 1.5f, d.contrast,
                 v => settingsManager.SetContrast(v), SettingSlider.DisplayFormat.Percentage0to200);
 
         if (saturationSlider != null)
-            saturationSlider.Initialize("Saturaci\u00f3n", 0f, 2f, d.saturation,
+            saturationSlider.Initialize(Loc.T("Saturaci\u00f3n"), 0f, 2f, d.saturation,
                 v => settingsManager.SetSaturation(v), SettingSlider.DisplayFormat.Percentage0to200);
     }
 
@@ -323,19 +338,19 @@ public class MenuSettingsUI : MonoBehaviour
         var a = settingsManager.GetSettings().audio;
 
         if (masterVolumeSlider != null)
-            masterVolumeSlider.Initialize("General", 0f, 1f, a.masterVolume,
+            masterVolumeSlider.Initialize(Loc.T("General"), 0f, 1f, a.masterVolume,
                 v => settingsManager.SetMasterVolume(v), SettingSlider.DisplayFormat.Percentage);
 
         if (musicVolumeSlider != null)
-            musicVolumeSlider.Initialize("Música", 0f, 1f, a.musicVolume,
+            musicVolumeSlider.Initialize(Loc.T("Música"), 0f, 1f, a.musicVolume,
                 v => settingsManager.SetMusicVolume(v), SettingSlider.DisplayFormat.Percentage);
 
         if (sfxVolumeSlider != null)
-            sfxVolumeSlider.Initialize("Efectos", 0f, 1f, a.sfxVolume,
+            sfxVolumeSlider.Initialize(Loc.T("Efectos"), 0f, 1f, a.sfxVolume,
                 v => settingsManager.SetSFXVolume(v), SettingSlider.DisplayFormat.Percentage);
 
         if (ambientVolumeSlider != null)
-            ambientVolumeSlider.Initialize("Ambiente", 0f, 1f, a.ambientVolume,
+            ambientVolumeSlider.Initialize(Loc.T("Ambiente"), 0f, 1f, a.ambientVolume,
                 v => settingsManager.SetAmbientVolume(v), SettingSlider.DisplayFormat.Percentage);
     }
 
@@ -344,7 +359,7 @@ public class MenuSettingsUI : MonoBehaviour
         if (settingsManager != null && mouseSensitivitySlider != null)
         {
             var c = settingsManager.GetSettings().controls;
-            mouseSensitivitySlider.Initialize("Sensibilidad MOUSE",
+            mouseSensitivitySlider.Initialize(Loc.T("Sensibilidad MOUSE"),
                 SettingsManager.MinSensitivity, SettingsManager.MaxSensitivity,
                 Mathf.Clamp(c.mouseSensitivity, SettingsManager.MinSensitivity, SettingsManager.MaxSensitivity),
                 v => settingsManager.SetMouseSensitivity(v),
@@ -354,7 +369,7 @@ public class MenuSettingsUI : MonoBehaviour
         if (settingsManager != null && gamepadSensitivitySlider != null)
         {
             var c = settingsManager.GetSettings().controls;
-            gamepadSensitivitySlider.Initialize("Sensibilidad mando",
+            gamepadSensitivitySlider.Initialize(Loc.T("Sensibilidad mando"),
                 SettingsManager.MinSensitivity, SettingsManager.MaxSensitivity,
                 Mathf.Clamp(c.gamepadSensitivity, SettingsManager.MinSensitivity, SettingsManager.MaxSensitivity),
                 v => settingsManager.SetGamepadSensitivity(v),
