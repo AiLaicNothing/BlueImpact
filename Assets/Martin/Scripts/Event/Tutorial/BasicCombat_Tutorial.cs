@@ -324,11 +324,11 @@ public class BasicCombat_Tutorial : MonoBehaviour, ILevelSpawnSource
 
         MoveSpawnedObjectToEventScene(enemyObj);
 
-        EnemyBase enemy = enemyObj.GetComponent<EnemyBase>();
+        Enemy enemy = enemyObj.GetComponent<Enemy>();
 
         if (enemy == null)
         {
-            Debug.LogWarning("[BasicCombat_Tutorial] Enemy prefab missing EnemyBase.", enemyObj);
+            Debug.LogWarning("[BasicCombat_Tutorial] Enemy prefab missing Enemy (normal enemy). Bosses use BossEvent / BossAmbushEvent.", enemyObj);
 
             Destroy(enemyObj); yield return null;
         }

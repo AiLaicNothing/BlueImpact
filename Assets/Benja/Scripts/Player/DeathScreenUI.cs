@@ -82,7 +82,7 @@ public class DeathScreenUI : MonoBehaviour
 
         // Mostrar texto
         if (deathText != null)
-            deathText.text = "MORISTE...";
+            deathText.text = " ¡Inténtalo de nuevo! ";
 
         // Cuenta atrás
         float remainingTime = deathScreenDuration;
@@ -94,7 +94,7 @@ public class DeathScreenUI : MonoBehaviour
             if (countdownText != null)
             {
                 int secondsLeft = Mathf.Max(0, Mathf.CeilToInt(remainingTime));
-                countdownText.text = $"Respawneando en {secondsLeft}s...";
+                countdownText.text = $"REAPARECIENDO EN {secondsLeft} ";
             }
 
             yield return null;

@@ -2,9 +2,8 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.AI;
 
-public class Miniboss_LavaGolem : EnemyBase
+public class Miniboss_LavaGolem : EnemyBoss
 {
-    protected override bool IsBoss => true;
 
     [Header("Targeting")]
     [SerializeField] private float detectionRange = 30f;

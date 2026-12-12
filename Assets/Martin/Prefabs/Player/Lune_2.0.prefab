@@ -5113,6 +5113,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerInputHandler
   attackBufferTime: 0.2
   aimActionName: Aim
+  resumeInputDelay: 0.15
+  stickSwitchThreshold: 0.7
+  stickSwitchResetThreshold: 0.3
 --- !u!114 &8434905718895807680
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5471,6 +5474,13 @@ MonoBehaviour:
   canMoveWhileActing: 0
   skillHoldsControl: 0
   lockOnTarget: {fileID: 0}
+  hurtHitStopDuration: 0.08
+  hurtFlashColor: {r: 1, g: 0.35, b: 0.35, a: 1}
+  hurtFlashDuration: 0.1
+  hurtShake: 0.6
+  hurtRumble: {x: 0.5, y: 0.8, z: 0.18}
+  hurtInvulnerability: 0.15
+  blinkWhileInvulnerable: 1
 --- !u!114 &3352922391594611770
 MonoBehaviour:
   m_ObjectHideFlags: 0

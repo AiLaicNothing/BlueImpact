@@ -67,10 +67,9 @@ public class EnemyBase : MonoBehaviour, IDamageable
     [Min(0f)][SerializeField] protected float standingBrake = 16f;
 
     [Header("Rigidbody Navigation")]
-    [Tooltip("Acceleration of the Rigidbody while following the NavMeshAgent's desired movement.")]
+    [Tooltip("Acceleration of the Rigidbody while following the desired movement.")]
     [Min(0f)][SerializeField] protected float navigationAcceleration = 28f;
     [SerializeField] protected bool rotateToMovement = true;
-    [Min(0.1f)][SerializeField] protected float navMeshReconnectRadius = 1.2f;
 
     [Header("Reaction Recovery")]
     [Min(0f)][SerializeField] protected float airRecoverDelay = 0.05f;
@@ -116,12 +115,6 @@ public class EnemyBase : MonoBehaviour, IDamageable
     [SerializeField] protected AudioClip breakoutSound;
     [Min(0f)][SerializeField] protected float breakoutShake = 0.8f;
 
-    [Header("Patrol")]
-    [SerializeField] protected Transform safeZone;
-    [SerializeField] protected Transform[] patrolZones;
-    [SerializeField] protected bool hasPatrol;
-    protected Transform spawnPos;
-
     [Header("Hit VFX")]
     [SerializeField] private GameObject vfxHit;
     [SerializeField] private Vector3 hitVfxOffset = new Vector3(0f, 1.2f, 0f);
@@ -161,7 +154,6 @@ public class EnemyBase : MonoBehaviour, IDamageable
 
     protected Rigidbody rb;
     protected Animator anim;
-    protected NavMeshAgent agent;
     protected E_BarHolder_UI barUI;
     protected E_HealthBar healthUI;
     protected E_StaggerBar staggerUI;
@@ -186,10 +178,6 @@ public class EnemyBase : MonoBehaviour, IDamageable
 
     private float staggerRemaining;
     private float playerContactUntil;
-    private bool agentDisabledByReaction;
-    private bool hadDestination;
-    private bool agentWasStopped;
-    private Vector3 previousDestination;
     protected int currentAnimHash;
     private Renderer[] allRenderers;
 
@@ -210,8 +198,6 @@ public class EnemyBase : MonoBehaviour, IDamageable
     public bool IsStaggered => isStaggered;
     public bool IsDead => isDead;
     public bool IsGrounded => isGrounded;
-
-    protected Transform HomePoint => safeZone != null ? safeZone : spawnPos;
 
     // Pegarle durante el stagger NO lo alarga: dura un tiempo fijo y luego el enemigo
     // recupera su turno (antes se podía mantener aturdido para siempre pegando sin parar).
@@ -261,7 +247,6 @@ public class EnemyBase : MonoBehaviour, IDamageable
     {
         rb = GetComponent<Rigidbody>();
         anim = GetComponentInChildren<Animator>();
-        agent = GetComponentInParent<NavMeshAgent>();
 
         barUI = GetComponentInChildren<E_BarHolder_UI>();
         healthUI = GetComponentInChildren<E_HealthBar>();
@@ -274,16 +259,6 @@ public class EnemyBase : MonoBehaviour, IDamageable
         if (rb == null)
         {
             Debug.LogError($"[EnemyBase] {name} needs a Rigidbody.", this);
-        }
-
-        if (agent != null)
-        {
-            // Keep only one movement authority: the dynamic Rigidbody.
-            agent.updatePosition = false;
-            agent.updateRotation = false;
-
-            if (rb != null && agent.transform != rb.transform)
-                Debug.LogWarning($"[EnemyBase] {name}: Rigidbody and NavMeshAgent should be on the same root object for this movement setup.", this);
         }
     }
 
@@ -312,12 +287,7 @@ public class EnemyBase : MonoBehaviour, IDamageable
         if (isDead) return;
 
         CheckGround();
-
-        // Sync the NavMesh simulation to physics, never the reverse.
-        if (agent != null && agent.enabled && agent.isOnNavMesh && rb != null) agent.nextPosition = rb.position;
-
-        if (isGrounded || !isGroundEnemy) EnableAgentIfNeeded();
-
+        UpdateNavigation();
         DecayStagger();
     }
 
@@ -382,22 +352,28 @@ public class EnemyBase : MonoBehaviour, IDamageable
     // ================================================================
 
     // ----------------------------------------------------------------
-    // Movement hooks. Defaults = original NavMeshAgent behaviour (bosses).
-    // Enemy (normal enemies) overrides them to use NavMesh path queries instead.
+    // Movement hooks. The core does not know HOW an enemy navigates:
+    //   - Enemy     -> NavMesh path queries (no agent).
+    //   - EnemyBoss -> optional NavMeshAgent.
     // ----------------------------------------------------------------
 
     /// <summary>Can the Rigidbody be driven this physics step?</summary>
     protected virtual bool CanDriveMovement() => !(isGroundEnemy && !isGrounded);
 
-    /// <summary>Horizontal velocity the Rigidbody should reach.</summary>
-    protected virtual Vector3 GetDesiredVelocity()
-    {
-        if (agent == null || !agent.enabled || !agent.isOnNavMesh || agent.isStopped) return Vector3.zero;
+    /// <summary>Horizontal velocity the Rigidbody should reach. Default: stand still.</summary>
+    protected virtual Vector3 GetDesiredVelocity() => Vector3.zero;
 
-        Vector3 desired = agent.desiredVelocity;
-        desired.y = 0f;
-        return Vector3.ClampMagnitude(desired, agent.speed);
-    }
+    /// <summary>Degrees per second used by rotateToMovement. 0 = don't rotate.</summary>
+    protected virtual float MovementTurnSpeed => 0f;
+
+    /// <summary>Called every frame (after the ground check) to keep the navigation in sync.</summary>
+    protected virtual void UpdateNavigation() { }
+
+    /// <summary>A reaction / stun / stagger / death takes movement away. Pause navigation.</summary>
+    protected virtual void PauseNavigation() { }
+
+    /// <summary>Called when a reaction / stun / stagger ends. Resume navigation if possible.</summary>
+    protected virtual void ResumeNavigationIfNeeded() { }
 
     /// <summary>True = set the velocity instantly (dashes) instead of accelerating.</summary>
     protected virtual bool UseInstantVelocity => false;
@@ -430,11 +406,12 @@ public class EnemyBase : MonoBehaviour, IDamageable
 
         LimitPlayerBodyPush(desired);
 
-        if (rotateToMovement && desired.sqrMagnitude > 0.01f && agent != null)
+        float turnSpeed = MovementTurnSpeed;
+        if (rotateToMovement && desired.sqrMagnitude > 0.01f && turnSpeed > 0f)
         {
             Quaternion target = Quaternion.LookRotation(desired.normalized, Vector3.up);
             rb.MoveRotation(Quaternion.RotateTowards(
-                rb.rotation, target, agent.angularSpeed * Time.fixedDeltaTime));
+                rb.rotation, target, turnSpeed * Time.fixedDeltaTime));
         }
     }
 
@@ -635,8 +612,8 @@ public class EnemyBase : MonoBehaviour, IDamageable
         currentReaction = reactionType;
 
         // In the normal state, pause navigation but keep its current path.
-        // In the staggered state, the agent is disabled until recovery.
-        if (isStaggered) DisableAgent();
+        // In the staggered state, navigation is paused until recovery.
+        if (isStaggered) PauseNavigation();
 
         switch (reactionType)
         {
@@ -695,8 +672,8 @@ public class EnemyBase : MonoBehaviour, IDamageable
         currentReaction = EnemyReactionType.None;
         reactionCoroutine = null;
 
-        // This method refuses to resume the NavMesh while still staggered.
-        EnableAgentIfNeeded();
+        // This method refuses to resume navigation while still staggered.
+        ResumeNavigationIfNeeded();
         OnReactionEnded();
     }
 
@@ -804,7 +781,7 @@ public class EnemyBase : MonoBehaviour, IDamageable
     }
 
     // ================================================================
-    // GROUND DETECTION AND NAVMESH RECONNECTION
+    // GROUND DETECTION
     // ================================================================
 
     protected virtual void CheckGround()
@@ -812,49 +789,6 @@ public class EnemyBase : MonoBehaviour, IDamageable
         if (groundCheck == null) return;
 
         isGrounded = Physics.Raycast(groundCheck.position, Vector3.down, groundCheckDistance, whatIsGround, QueryTriggerInteraction.Ignore);
-    }
-
-    protected virtual void DisableAgent()
-    {
-        if (agent == null || !agent.enabled) return;
-
-        if (agent.isOnNavMesh)
-        {
-            hadDestination = agent.hasPath;
-            if (hadDestination) previousDestination = agent.destination;
-            agentWasStopped = agent.isStopped;
-        }
-        else
-        {
-            hadDestination = false;
-            agentWasStopped = false;
-        }
-
-        agent.enabled = false;
-        agentDisabledByReaction = true;
-    }
-
-    protected virtual void EnableAgentIfNeeded()
-    {
-        if (agent == null || !agentDisabledByReaction) return;
-        if (isDead || isInReaction || isStunned || isStaggered || isAirHung ||
-            (isGroundEnemy && !isGrounded))
-            return;
-
-        if (!NavMesh.SamplePosition(rb.position, out NavMeshHit hit,
-                navMeshReconnectRadius, agent.areaMask))
-            return;
-
-        agent.enabled = true;
-        agent.updatePosition = false;
-        agent.updateRotation = false;
-        agent.Warp(hit.position);
-        agentDisabledByReaction = false;
-
-        if (hadDestination && agent.isOnNavMesh) agent.SetDestination(previousDestination);
-
-        agent.isStopped = agentWasStopped;
-        hadDestination = false;
     }
 
     // ================================================================
@@ -872,12 +806,12 @@ public class EnemyBase : MonoBehaviour, IDamageable
     protected virtual IEnumerator StunRoutine(float duration)
     {
         isStunned = true;
-        DisableAgent();
+        PauseNavigation();
         yield return new WaitForSeconds(duration);
 
         stunCoroutine = null;
         if (!isStaggered) isStunned = false;
-        EnableAgentIfNeeded();
+        ResumeNavigationIfNeeded();
     }
 
     protected virtual bool HandleStagger(DamageInfo info)
@@ -910,7 +844,7 @@ public class EnemyBase : MonoBehaviour, IDamageable
         isStunned = true;
         staggerRemaining = StaggerDuration;
 
-        DisableAgent();
+        PauseNavigation();
         RefreshBrokenVisual();
 
         if (staggerCoroutine != null) StopCoroutine(staggerCoroutine);
@@ -945,7 +879,7 @@ public class EnemyBase : MonoBehaviour, IDamageable
         if (stunCoroutine == null) isStunned = false;
 
         isInStaggerCooldown = true;
-        EnableAgentIfNeeded();
+        ResumeNavigationIfNeeded();
 
         yield return new WaitForSeconds(stats.timeResetStagger);
 
@@ -1063,7 +997,7 @@ public class EnemyBase : MonoBehaviour, IDamageable
         LevelObjectiveManager.Instance?.NotifyEnemyDied(this);
 
         StopEnemyRoutines();
-        DisableAgent();
+        PauseNavigation();
         DisablePhysicsOnDeath();
         StartDeadEffect();
     }
@@ -1192,18 +1126,6 @@ public class EnemyBase : MonoBehaviour, IDamageable
         }
         brokenClonMats.Clear();
         originalBrokenMaterials.Clear();
-    }
-
-    // ================================================================
-    // SPAWN CONFIGURATION
-    // ================================================================
-
-    public void OnSpawn(Transform[] PatrolPoints, Transform safePoint, bool hasPatrol, Transform spawnPos)
-    {
-        patrolZones = PatrolPoints;
-        safeZone = safePoint;
-        this.hasPatrol = hasPatrol;
-        this.spawnPos = spawnPos;
     }
 }
 

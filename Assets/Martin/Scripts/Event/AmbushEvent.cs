@@ -112,7 +112,7 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
             if (doors[i].transform != null)
             {
                 closedLocalPositions[i] = doors[i].transform.localPosition;
-            }        
+            }
         }
         if (boxes == null) boxes = new GameObject[0];
 
@@ -125,9 +125,9 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
                 startBoxPosition[i] = boxes[i].transform.localPosition;
             }
         }
-            // The spawn camera lasts as long as doors + spawn take,
-            // so it is released manually instead of using its Duration.
-            if (cameraShowSpawn != null)
+        // The spawn camera lasts as long as doors + spawn take,
+        // so it is released manually instead of using its Duration.
+        if (cameraShowSpawn != null)
         {
             cameraShowSpawn.holdUntilReleased = true;
         }
@@ -603,7 +603,7 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
         // Ensure the enemy belongs to this streamed zone.
         MoveSpawnedObjectToEventScene(enemyObj);
 
-        EnemyBase enemy = enemyObj.GetComponent<EnemyBase>();
+        Enemy enemy = enemyObj.GetComponent<Enemy>();
 
         if (enemy != null)
         {
@@ -615,7 +615,7 @@ public class AmbushEvent : MonoBehaviour, ILevelSpawnSource
         }
         else
         {
-            Debug.LogWarning("[AmbushEvent] Enemy prefab missing EnemyBase.", enemyObj);
+            Debug.LogWarning("[AmbushEvent] Enemy prefab missing Enemy (normal enemy). Bosses use BossEvent / BossAmbushEvent.", enemyObj);
         }
 
         entry.hasSpawned = true;

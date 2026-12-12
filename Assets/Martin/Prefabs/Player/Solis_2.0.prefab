@@ -24995,6 +24995,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerInputHandler
   attackBufferTime: 0.2
   aimActionName: Aim
+  resumeInputDelay: 0.15
+  stickSwitchThreshold: 0.7
+  stickSwitchResetThreshold: 0.3
 --- !u!114 &5779433629148873741
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -25168,22 +25171,6 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 561212906989133550}
         m_TargetAssemblyTypeName: PlayerInputHandler, Assembly-CSharp
-        m_MethodName: OnMelee
-        m_Mode: 0
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
-    m_ActionId: 8de24897-6afe-4e44-b64f-01acb215d7b9
-    m_ActionName: 'Player/OnMelee[/Keyboard/f]'
-  - m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 561212906989133550}
-        m_TargetAssemblyTypeName: PlayerInputHandler, Assembly-CSharp
         m_MethodName: OnSkill1
         m_Mode: 0
         m_Arguments:
@@ -25287,6 +25274,10 @@ MonoBehaviour:
   coyoteTime: 0.15
   rotSpeed: 10
   playerModel: {fileID: 1783116865907381493}
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 0
+  snapMaxDistance: 20
   dashDistance: 6.5
   dashDuration: 0.36
   dashCost: 20
@@ -25327,7 +25318,15 @@ MonoBehaviour:
   isPerformingAct: 0
   blockVelocity: 0
   canMoveWhileActing: 0
+  skillHoldsControl: 0
   lockOnTarget: {fileID: 7229695871523193325}
+  hurtHitStopDuration: 0.08
+  hurtFlashColor: {r: 1, g: 0.35, b: 0.35, a: 1}
+  hurtFlashDuration: 0.1
+  hurtShake: 0.6
+  hurtRumble: {x: 0.5, y: 0.8, z: 0.18}
+  hurtInvulnerability: 0.15
+  blinkWhileInvulnerable: 1
 --- !u!114 &7948197090427199833
 MonoBehaviour:
   m_ObjectHideFlags: 0
