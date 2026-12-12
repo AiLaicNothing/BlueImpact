@@ -670,7 +670,6 @@ MonoBehaviour:
   standingBrake: 16
   navigationAcceleration: 28
   rotateToMovement: 1
-  navMeshReconnectRadius: 1.2
   airRecoverDelay: 0.05
   knockDownRecoverDelay: 0.15
   maxAirReactionTime: 5
@@ -698,9 +697,6 @@ MonoBehaviour:
   breakoutVfxDuration: 2
   breakoutSound: {fileID: 0}
   breakoutShake: 0.8
-  safeZone: {fileID: 0}
-  patrolZones: []
-  hasPatrol: 0
   vfxHit: {fileID: 1035977224672214417, guid: 057aa477789506a44bd206e9c5acad19, type: 3}
   hitVfxOffset: {x: 0, y: 1.2, z: 0}
   hitVfxDuration: 1.5
@@ -754,13 +750,18 @@ MonoBehaviour:
   playerHitLayers:
     serializedVersion: 2
     m_Bits: 4294967295
-  useAnimationEvents: 1
+  useAnimationEvents: 0
   exitBlend: 0.08
   animationSafetyTimeout: 5
   missingAnimationDuration: 0.8
   idleState: Idle
   moveState: Walk
   staggerState: 
+  holdDuringCinematics: 1
+  cinematicResumeDelay: 0.5
+  safeZone: {fileID: 0}
+  patrolZones: []
+  hasPatrol: 0
   state: 0
   hasTarget: 0
   attackRange: 2.5
