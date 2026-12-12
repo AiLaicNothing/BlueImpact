@@ -54,12 +54,13 @@ public class MagicBeam_Skill : Skill
 
         float timer = 0f;
         bool soundPlayed = false;
+        BeamCollision vfxPrefab = null;
         if (vfx != null)
         {
             player.blockVelocity = true;
-            var vfxPrefab = InstanceVfxBeam(player, targetPoint, lockTargetPos);
+            vfxPrefab = InstanceVfxBeam(player, targetPoint, lockTargetPos).GetComponent<BeamCollision>();
             yield return new WaitForSeconds(0.6f);
-            Destroy(vfxPrefab, duration);
+            Destroy(vfxPrefab.gameObject, duration);
         }
         while (timer < duration)
         {
@@ -68,7 +69,7 @@ public class MagicBeam_Skill : Skill
                 player.PlayAudio(actionSound, 0.8f);
                 soundPlayed = true;
             }
-            FireBeam(player, targetPoint, lockTargetPos);
+            FireBeam(player, targetPoint, lockTargetPos, vfxPrefab);
             yield return new WaitForSeconds(tickRate);
             timer += tickRate;
         }
@@ -104,7 +105,12 @@ public class MagicBeam_Skill : Skill
 
         return Instantiate(vfx, vfxPos, rot);
     }
-    private void FireBeam(PlayerControl player, Vector3 targetPoint, Vector3 lockTargetPos)
+
+    float HitRaycast(BeamCollision vfxPrefab)
+    {
+        return vfxPrefab.hit.distance;
+    }
+    private void FireBeam(PlayerControl player, Vector3 targetPoint, Vector3 lockTargetPos, BeamCollision vfxPrefab)
     {
         Vector3 startPos = player.transform.position + player.Model.right * startOffset.x + player.Model.up * startOffset.y + player.Model.forward * startOffset.z;
 
@@ -130,6 +136,7 @@ public class MagicBeam_Skill : Skill
         // Direction toward target
         Vector3 dir = (finalTarget - trueStartPos).normalized;
         if (dir.sqrMagnitude < 0.0001f) dir = player.Model.forward;
+        //float finalDistance = HitRaycast(vfxPrefab);
         float finalDistance = maxRange;
 
         // Obstacle check

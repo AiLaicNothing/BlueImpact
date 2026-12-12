@@ -15,14 +15,16 @@ MonoBehaviour:
   skillId: 
   skillSprite: {fileID: 643662548, guid: afa8e7ba76a1b70479dd50516128810f, type: 3}
   skillName: Congelar
-  resourceType: 4
+  description: "Invocas r\xE1pidamente bloques de hielo hacia adelante-"
+  previewVideo: {fileID: 0}
   statsType: 2
-  cost: 15
-  castTime: 0.4
-  cooldown: 3
-  actionTime: 0.4
+  cost: 5
+  castTime: 0.2
+  cooldown: 0.3
+  actionTime: 0.2
   haveProjection: 1
   longCasting: 0
+  canMoveWhileCasting: 0
   castAnimation: Freeze
   actionAnimation: 
   castSound: {fileID: 0}
@@ -30,8 +32,8 @@ MonoBehaviour:
   hitBoxSize: {x: 3, y: 1.5, z: 6}
   startOffset: {x: 0, y: 0, z: 2.5}
   hitData:
-    physicalScale: 0.5
-    magicalScale: 2
+    physicalScale: 2
+    magicalScale: 1
     damageMultiplier: 1
     staggerCharge: 10
     throwType: 0

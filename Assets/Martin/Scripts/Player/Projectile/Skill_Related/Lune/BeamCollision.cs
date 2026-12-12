@@ -17,7 +17,8 @@ public class BeamCollision : MonoBehaviour
     private float currentOffset = 0f;
     private float timer = 0f;
     private float timer2 = 0f;
-
+    [HideInInspector]
+    public RaycastHit hit;
     void Start()
     {
         lineRenderer.useWorldSpace = true;
@@ -64,6 +65,7 @@ public class BeamCollision : MonoBehaviour
         if (Physics.Raycast(origin, direction, out RaycastHit hit, maxDistance, collisionLayers))
         {
             targetPosition = hit.point;
+            this.hit = hit;
             lineRenderer.SetPosition(1, targetPosition);
             if (impactEffect != null)
             {

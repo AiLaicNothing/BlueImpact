@@ -15,14 +15,16 @@ MonoBehaviour:
   skillId: 
   skillSprite: {fileID: 1560002943, guid: afa8e7ba76a1b70479dd50516128810f, type: 3}
   skillName: "Balas M\xE1gicas"
-  resourceType: 4
+  description: "Disparas unas balas m\xE1gicas que persiguen al enemigo."
+  previewVideo: {fileID: 0}
   statsType: 2
-  cost: 20
+  cost: 30
   castTime: 0
-  cooldown: 3
+  cooldown: 5
   actionTime: 0.8
   haveProjection: 0
   longCasting: 0
+  canMoveWhileCasting: 0
   castAnimation: Satelites
   actionAnimation: 
   castSound: {fileID: 0}
@@ -34,12 +36,12 @@ MonoBehaviour:
   sideOffset: 1.25
   speed: 10
   proyectilePerNode: 2
-  timeBtwShoot: 0.45
+  timeBtwShoot: 0.55
   hitData:
-    physicalScale: 0.5
+    physicalScale: 1
     magicalScale: 0.5
     damageMultiplier: 1
-    staggerCharge: 10
+    staggerCharge: 5
     throwType: 1
     stunDuration: 0.15
     keepInAir: 1
