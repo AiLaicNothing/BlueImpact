@@ -670,7 +670,6 @@ MonoBehaviour:
   standingBrake: 16
   navigationAcceleration: 28
   rotateToMovement: 1
-  navMeshReconnectRadius: 1.2
   airRecoverDelay: 0.05
   knockDownRecoverDelay: 0.15
   maxAirReactionTime: 5
@@ -698,9 +697,6 @@ MonoBehaviour:
   breakoutVfxDuration: 2
   breakoutSound: {fileID: 0}
   breakoutShake: 0.8
-  safeZone: {fileID: 0}
-  patrolZones: []
-  hasPatrol: 0
   vfxHit: {fileID: 1035977224672214417, guid: 057aa477789506a44bd206e9c5acad19, type: 3}
   hitVfxOffset: {x: 0, y: 1.2, z: 0}
   hitVfxDuration: 1.5
@@ -761,6 +757,11 @@ MonoBehaviour:
   idleState: Idle
   moveState: Walk
   staggerState: 
+  holdDuringCinematics: 1
+  cinematicResumeDelay: 0.5
+  safeZone: {fileID: 0}
+  patrolZones: []
+  hasPatrol: 0
   state: 0
   hasTarget: 0
   attackRange: 2.5
@@ -943,7 +944,7 @@ PrefabInstance:
     - target: {fileID: -8903080880557058789, guid: ad30017414cdd344493d5742109820b4, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: bbab1608155eda944a59ff09e4fa6542, type: 2}
+      objectReference: {fileID: 2100000, guid: c7176f7de4fc420448e6ef2ebeff66a1, type: 2}
     - target: {fileID: -8679921383154817045, guid: ad30017414cdd344493d5742109820b4, type: 3}
       propertyPath: m_LocalPosition.x
       value: -0.01
@@ -1047,7 +1048,7 @@ PrefabInstance:
     - target: {fileID: 4110036186211410274, guid: ad30017414cdd344493d5742109820b4, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: bbab1608155eda944a59ff09e4fa6542, type: 2}
+      objectReference: {fileID: 2100000, guid: c7176f7de4fc420448e6ef2ebeff66a1, type: 2}
     - target: {fileID: 4811128127718020188, guid: ad30017414cdd344493d5742109820b4, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
       value: -15.392926
@@ -1063,7 +1064,7 @@ PrefabInstance:
     - target: {fileID: 5837390505300445082, guid: ad30017414cdd344493d5742109820b4, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 259e0138732f8bc40a21a2d5ad284e3d, type: 2}
+      objectReference: {fileID: 2100000, guid: 6a229a8ff3ef1434ca3176180d02e5fc, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

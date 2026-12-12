@@ -120,7 +120,6 @@ MonoBehaviour:
   standingBrake: 16
   navigationAcceleration: 28
   rotateToMovement: 1
-  navMeshReconnectRadius: 1.2
   airRecoverDelay: 0.05
   knockDownRecoverDelay: 0.15
   maxAirReactionTime: 5
@@ -148,11 +147,6 @@ MonoBehaviour:
   breakoutVfxDuration: 2
   breakoutSound: {fileID: 0}
   breakoutShake: 0.8
-  safeZone: {fileID: 0}
-  patrolZones:
-  - {fileID: 0}
-  - {fileID: 0}
-  hasPatrol: 1
   vfxHit: {fileID: 1035977224672214417, guid: 057aa477789506a44bd206e9c5acad19, type: 3}
   hitVfxOffset: {x: 0, y: 0.6, z: 0}
   hitVfxDuration: 0.5
@@ -213,6 +207,13 @@ MonoBehaviour:
   idleState: Idle
   moveState: Walk
   staggerState: 
+  holdDuringCinematics: 1
+  cinematicResumeDelay: 0.5
+  safeZone: {fileID: 0}
+  patrolZones:
+  - {fileID: 0}
+  - {fileID: 0}
+  hasPatrol: 1
   state: 0
   hasTarget: 0
   attackRange: 2.5
@@ -552,7 +553,7 @@ PrefabInstance:
     - target: {fileID: -7455421092147580934, guid: cf386a3514d2b7445869d057cd069ec1, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: cc2c702e7c61fed449e1876a37b86e0e, type: 2}
+      objectReference: {fileID: 2100000, guid: c93ff28ee1a294d4e88e2bdeda0f406c, type: 2}
     - target: {fileID: -7285210234044266311, guid: cf386a3514d2b7445869d057cd069ec1, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
       value: -47.553524
@@ -564,7 +565,7 @@ PrefabInstance:
     - target: {fileID: -7066389920626654598, guid: cf386a3514d2b7445869d057cd069ec1, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: c52a1d09c3b29d64dbd850604edc6751, type: 2}
+      objectReference: {fileID: 2100000, guid: b72652f754cacc0409cc9c53efce02f8, type: 2}
     - target: {fileID: -6287103173475946609, guid: cf386a3514d2b7445869d057cd069ec1, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
       value: 0
@@ -620,7 +621,7 @@ PrefabInstance:
     - target: {fileID: -3609462203132795320, guid: cf386a3514d2b7445869d057cd069ec1, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: cc2c702e7c61fed449e1876a37b86e0e, type: 2}
+      objectReference: {fileID: 2100000, guid: c93ff28ee1a294d4e88e2bdeda0f406c, type: 2}
     - target: {fileID: -3478269849038011696, guid: cf386a3514d2b7445869d057cd069ec1, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: -0.6772804
@@ -664,7 +665,7 @@ PrefabInstance:
     - target: {fileID: -1792551120528971734, guid: cf386a3514d2b7445869d057cd069ec1, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: c52a1d09c3b29d64dbd850604edc6751, type: 2}
+      objectReference: {fileID: 2100000, guid: b72652f754cacc0409cc9c53efce02f8, type: 2}
     - target: {fileID: -1743150474143402525, guid: cf386a3514d2b7445869d057cd069ec1, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
       value: -2.446055
@@ -800,7 +801,7 @@ PrefabInstance:
     - target: {fileID: 1298899801358916922, guid: cf386a3514d2b7445869d057cd069ec1, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: c52a1d09c3b29d64dbd850604edc6751, type: 2}
+      objectReference: {fileID: 2100000, guid: b72652f754cacc0409cc9c53efce02f8, type: 2}
     - target: {fileID: 1567850865144141433, guid: cf386a3514d2b7445869d057cd069ec1, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
       value: 17.884237
@@ -888,7 +889,7 @@ PrefabInstance:
     - target: {fileID: 3856906143640053474, guid: cf386a3514d2b7445869d057cd069ec1, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: c52a1d09c3b29d64dbd850604edc6751, type: 2}
+      objectReference: {fileID: 2100000, guid: b72652f754cacc0409cc9c53efce02f8, type: 2}
     - target: {fileID: 4048580868754109680, guid: cf386a3514d2b7445869d057cd069ec1, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
       value: 32.041798
