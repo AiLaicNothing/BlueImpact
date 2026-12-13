@@ -22,7 +22,10 @@ public class SpikeZone : MonoBehaviour
     private bool hasStarted;
     private Coroutine spikeRoutine;
     private GameObject debugBoxInstance;
-
+    private void Start()
+    {
+        anim.SetBool("Spike", false);
+    }
     private void Update()
     {
         if (!isActive) return;
