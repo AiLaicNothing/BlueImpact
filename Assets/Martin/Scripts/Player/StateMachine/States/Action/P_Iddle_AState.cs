@@ -173,7 +173,6 @@ public class P_Iddle_AState : PlayerState
         {
             timerIdle2 += Time.deltaTime;
 
-            Debug.Log(timerIdle2);
             if (timerIdle2 >= 8f)
             {
                 if (player.Anim.HasState(0, idle2))

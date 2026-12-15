@@ -75,7 +75,6 @@ public class P_Iddle_State : PlayerState
         if (stateInfo.shortNameHash == idle && !player.Anim.IsInTransition(0))
         {
             timerIdle2 += Time.deltaTime;
-            Debug.Log(timerIdle2);
             if (timerIdle2 >= 8f)
             {
                 if (player.Anim.HasState(0, idle2))
