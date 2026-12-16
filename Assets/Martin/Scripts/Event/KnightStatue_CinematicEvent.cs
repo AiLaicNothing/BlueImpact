@@ -216,6 +216,10 @@ public class KnightStatue_CinematicEvent : MonoBehaviour
         {
             Log("Initial dialogue.");
             yield return PlayDialogue(initialDialogueAsset, initialInlineDialogue);
+            // DialogueSystem (Manage Game Mode) puts the game back in Gameplay when it ends:
+            // lock the player again for the rest of the cinematic.
+            SetCutsceneMode(true);
+
             if (delayAfterInitialDialogue > 0f) yield return new WaitForSeconds(delayAfterInitialDialogue);
         }
 
