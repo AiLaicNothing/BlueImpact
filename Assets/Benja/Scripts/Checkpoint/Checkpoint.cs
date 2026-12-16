@@ -58,6 +58,8 @@ public class Checkpoint : MonoBehaviour, IInteractable
             {
                 Debug.LogWarning("PopupUI.Instance es null - popup no mostrado");
             }
+
+            MapDiscoveryToast.Notify(checkpointData);
         }
 
         if (Checkpoint_Menu.Instance != null)

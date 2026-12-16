@@ -11,11 +11,14 @@ public class Journal_UI : MonoBehaviour
     [SerializeField] private GameObject characterPanel;
     [SerializeField] private GameObject inventoryPanel;
     [SerializeField] private GameObject logPanel;
+    [Tooltip("Opcional. Lo crea Blue Impact > Minimapa > Crear pestaña Mapa en el Journal.")]
+    [SerializeField] private GameObject mapPanel;
 
     [Header("Buttons")]
     [SerializeField] private Button characterButton;
     [SerializeField] private Button inventoryButton;
     [SerializeField] private Button logButton;
+    [SerializeField] private Button mapButton;
     [SerializeField] private Button closeButton;
 
     private PlayerInputHandler playerInputHandler;
@@ -29,7 +32,8 @@ public class Journal_UI : MonoBehaviour
     {
         if (journalCanvasGroup == null) journalCanvasGroup = GetComponent<CanvasGroup>();
 
-        tabs = new[] { characterPanel, inventoryPanel, logPanel };
+        tabs = System.Array.FindAll(new[] { characterPanel, inventoryPanel, logPanel, mapPanel }, panel => panel != null);
+        if (mapPanel != null) mapPanel.SetActive(false);
 
         // Incluye botones de pestañas y cerrar, aunque sus paneles estén ocultos.
         UINavigation.DisableNavigation(transform);
@@ -44,6 +48,7 @@ public class Journal_UI : MonoBehaviour
         if (characterButton != null) characterButton.onClick.AddListener(OnCharacterButton);
         if (inventoryButton != null) inventoryButton.onClick.AddListener(OnInventoryButton);
         if (logButton != null) logButton.onClick.AddListener(OnLogButton);
+        if (mapButton != null) mapButton.onClick.AddListener(OnMapButton);
         if (closeButton != null) closeButton.onClick.AddListener(CloseJournal);
 
         TrySubscribe();
@@ -54,6 +59,7 @@ public class Journal_UI : MonoBehaviour
         if (characterButton != null) characterButton.onClick.RemoveListener(OnCharacterButton);
         if (inventoryButton != null) inventoryButton.onClick.RemoveListener(OnInventoryButton);
         if (logButton != null) logButton.onClick.RemoveListener(OnLogButton);
+        if (mapButton != null) mapButton.onClick.RemoveListener(OnMapButton);
         if (closeButton != null) closeButton.onClick.RemoveListener(CloseJournal);
 
         if (playerInputHandler != null && playerInputHandler.journalAction != null)
@@ -159,6 +165,7 @@ public class Journal_UI : MonoBehaviour
     public void OnCharacterButton() => ShowContentPanel(characterPanel);
     public void OnInventoryButton() => ShowContentPanel(inventoryPanel);
     public void OnLogButton() => ShowContentPanel(logPanel);
+    public void OnMapButton() => ShowContentPanel(mapPanel);
 
     private void CycleTab(int direction)
     {
@@ -179,6 +186,9 @@ public class Journal_UI : MonoBehaviour
 
         if (logPanel != null)
             logPanel.SetActive(logPanel == selectedPanel);
+
+        if (mapPanel != null)
+            mapPanel.SetActive(mapPanel == selectedPanel);
     }
 
     #endregion

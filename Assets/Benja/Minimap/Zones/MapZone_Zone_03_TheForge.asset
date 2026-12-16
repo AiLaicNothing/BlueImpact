@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb0fac29cd18d5048a06ea486ad78750, type: 3}
+  m_Name: MapZone_Zone_03_TheForge
+  m_EditorClassIdentifier: Assembly-CSharp::MapZoneData
+  displayName: La Forja
+  sceneName: Zone_03_TheForge
+  mapTexture: {fileID: 2800000, guid: 35478ebd09ccd2f4b8c6c1ba8e1dc316, type: 3}
+  worldBounds:
+    m_Center: {x: 768.099, y: -218.42026, z: -193.9191}
+    m_Extent: {x: 106.8219, y: 165.64883, z: 184.43863}
+  captureRotation: 0
+  captureCeiling: 0
+  hideWhenCapturing:
+  - Ceiling
+  - Techo
+  - Roof
+  regions:
+  - checkpoint: {fileID: 11400000, guid: c6cf7e116a6d24a4d8d29ceaf5774d7b, type: 2}
+    worldPosition: {x: 785.2173, y: -186.63048, z: -23.886627}
+    revealRadius: 237.99133
+    shape:
+    - {x: 650, y: 50}
+    - {x: 915, y: 50}
+    - {x: 920, y: -115}
+    - {x: 650, y: -115}
+  - checkpoint: {fileID: 11400000, guid: e5d78783217dff746b300f4d7297ad5f, type: 2}
+    worldPosition: {x: 742.79004, y: -172.97002, z: -213.91}
+    revealRadius: 237.99133
+    shape:
+    - {x: 650, y: -110}
+    - {x: 650, y: -238}
+    - {x: 920, y: -238}
+    - {x: 920, y: -110}
+  - checkpoint: {fileID: 11400000, guid: 447dfbf18fe8ea745aecd34898bee3ae, type: 2}
+    worldPosition: {x: 842.71857, y: -169.53, z: -300.69894}
+    revealRadius: 237.99133
+    shape:
+    - {x: 930, y: -200}
+    - {x: 650, y: -200}
+    - {x: 650, y: -350}
+    - {x: 787.2901, y: -383.86734}
+    - {x: 930, y: -350}
+  upgradePickups:
+  - pickup: {fileID: 11400000, guid: b58efe26afcc7e3418777a1ac335337a, type: 2}
+    points: 1
+  - pickup: {fileID: 11400000, guid: cae563da82938ce4db7722a2676b5ad3, type: 2}
+    points: 2
+  - pickup: {fileID: 11400000, guid: d04b704fa7613e74297d98f39fd5a4f2, type: 2}
+    points: 2
+  - pickup: {fileID: 11400000, guid: 6db0af0996a208d4d81a704e292d003b, type: 2}
+    points: 1
+  - pickup: {fileID: 11400000, guid: a2678acaf68ebab4dacc4a99d272066e, type: 2}
+    points: 1
+  - pickup: {fileID: 11400000, guid: 4ec5b1293d006d84392002254455681e, type: 2}
+    points: 1
+  - pickup: {fileID: 11400000, guid: b7c539c24991ea4468c81a35a697fc4f, type: 2}
+    points: 1
+  skillPickups:
+  - {fileID: 11400000, guid: b634267e94646334dbe19375a0df24f5, type: 2}
+  - {fileID: 11400000, guid: 973f5051ecc2fa746916a40461685925, type: 2}

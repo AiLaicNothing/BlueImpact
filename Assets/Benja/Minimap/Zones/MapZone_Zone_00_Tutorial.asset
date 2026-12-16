@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb0fac29cd18d5048a06ea486ad78750, type: 3}
+  m_Name: MapZone_Zone_00_Tutorial
+  m_EditorClassIdentifier: Assembly-CSharp::MapZoneData
+  displayName: Tutorial
+  sceneName: Zone_00_Tutorial
+  mapTexture: {fileID: 2800000, guid: 8497b129db222904b97e9323632b8699, type: 3}
+  worldBounds:
+    m_Center: {x: -85.12209, y: 5.09136, z: 46.68544}
+    m_Extent: {x: 81.88201, y: 17.90867, z: 97.69447}
+  captureCeiling: 0
+  hideWhenCapturing:
+  - Ceiling
+  - Techo
+  - Roof
+  regions:
+  - checkpoint: {fileID: 11400000, guid: 22adc222a6f9e3b4e8c677773d57b8d3, type: 2}
+    worldPosition: {x: -148.3, y: 0, z: 36.73}
+    revealRadius: 19.561462
+    shape:
+    - {x: -160, y: 70}
+    - {x: -130, y: 70}
+    - {x: -130, y: 37}
+    - {x: -60, y: 37}
+    - {x: -60, y: -45}
+    - {x: -100, y: -45}
+    - {x: -100, y: -5}
+    - {x: -160, y: -5}
+  - checkpoint: {fileID: 11400000, guid: fa80169a627825146a569bcdcdd80f4e, type: 2}
+    worldPosition: {x: -87.2, y: 0, z: 48.6}
+    revealRadius: 40
+    shape:
+    - {x: -10, y: 65}
+    - {x: -10, y: 30}
+    - {x: -135, y: 30}
+    - {x: -135, y: 65}
+  - checkpoint: {fileID: 11400000, guid: 54ec022379cea9c439d9c801bb0c92a5, type: 2}
+    worldPosition: {x: -39.166702, y: 0, z: 104.64992}
+    revealRadius: 50
+    shape:
+    - {x: -10, y: 50}
+    - {x: -70, y: 50}
+    - {x: -70, y: 140}
+    - {x: -10, y: 140}
+  upgradePickups:
+  - pickup: {fileID: 11400000, guid: 3f7b942973a69754198efcba1d4c7676, type: 2}
+    points: 1
+  skillPickups:
+  - {fileID: 11400000, guid: acc87c0a9da21c14fb2600927ddac84c, type: 2}

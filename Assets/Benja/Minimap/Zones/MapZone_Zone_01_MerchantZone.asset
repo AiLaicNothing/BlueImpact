@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb0fac29cd18d5048a06ea486ad78750, type: 3}
+  m_Name: MapZone_Zone_01_MerchantZone
+  m_EditorClassIdentifier: Assembly-CSharp::MapZoneData
+  displayName: Zona Comercial
+  sceneName: Zone_01_MerchantZone
+  mapTexture: {fileID: 2800000, guid: ca740c988ee83f84c8a338869b3ced0a, type: 3}
+  worldBounds:
+    m_Center: {x: 56, y: -34.65502, z: 207.5}
+    m_Extent: {x: 104.3, y: 58.84498, z: 79.5}
+  captureRotation: 0
+  captureCeiling: 0
+  hideWhenCapturing:
+  - Ceiling
+  - Techo
+  - Roof
+  - cave lv1
+  regions:
+  - checkpoint: {fileID: 11400000, guid: a1cde1aad07fa394d8cb56415b3eb2c3, type: 2}
+    worldPosition: {x: 89.8, y: 0, z: 252.9}
+    revealRadius: 20
+    shape:
+    - {x: -45, y: 130}
+    - {x: 0, y: 130}
+    - {x: 0, y: 240}
+    - {x: 110, y: 240}
+    - {x: 110, y: 280}
+    - {x: -45, y: 280}
+  - checkpoint: {fileID: 11400000, guid: 1e347e9c12a19644490baaa9eb27276f, type: 2}
+    worldPosition: {x: 106.98, y: 0, z: 137.95001}
+    revealRadius: 20
+    shape:
+    - {x: 15, y: 130}
+    - {x: 150, y: 130}
+    - {x: 150, y: 245}
+    - {x: 15, y: 245}
+  upgradePickups:
+  - pickup: {fileID: 11400000, guid: 8372abf2ce1eba442bba60acc77763af, type: 2}
+    points: 1
+  - pickup: {fileID: 11400000, guid: 3ba519619655b834f8296c6ebf6b8587, type: 2}
+    points: 2
+  - pickup: {fileID: 11400000, guid: 3c560a7cfad78e74da70d199b6c8358c, type: 2}
+    points: 2
+  - pickup: {fileID: 11400000, guid: b7f5c31c06a54c64b96ac3b6ac6557dc, type: 2}
+    points: 1
+  - pickup: {fileID: 11400000, guid: 3f7b942973a69754198efcba1d4c7676, type: 2}
+    points: 2
+  skillPickups:
+  - {fileID: 11400000, guid: 5f7d26f5312edab4aa73feedbc3f0a1f, type: 2}
+  - {fileID: 11400000, guid: 931a505016ed5064c94ba123d57a73f4, type: 2}
