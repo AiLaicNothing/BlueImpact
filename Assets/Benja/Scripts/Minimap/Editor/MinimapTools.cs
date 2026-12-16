@@ -130,7 +130,7 @@ public class MinimapTools : EditorWindow
         if (zone.mapTexture != null)
         {
             Rect rect = GUILayoutUtility.GetAspectRect(zone.Aspect, GUILayout.MaxHeight(300));
-            EditorGUI.DrawPreviewTexture(rect, zone.mapTexture, null, ScaleMode.ScaleToFit);
+            EditorGUI.DrawTextureTransparent(rect, zone.mapTexture, ScaleMode.ScaleToFit);
             DrawCropOverlay(rect);
             DrawCropControls();
         }
@@ -413,7 +413,218 @@ public class MinimapTools : EditorWindow
             SceneView.RepaintAll();
         }
 
-        if (zone.useFloor && GUILayout.Button("Agregar otro piso de esta escena")) AddFloor();
+        if (!zone.useFloor) return;
+
+        EditorGUILayout.BeginHorizontal();
+        if (GUILayout.Button(new GUIContent("Piso automático", "Selecciona UN bloque del suelo de este piso: se agrega solo todo lo que está conectado a esa altura (salas, pasillos, muebles). Los techos y los otros pisos quedan fuera. Puedes seleccionar un bloque por cada parte suelta.")))
+            AutoFloorFromSelection();
+        if (GUILayout.Button(new GUIContent("Piso exacto (selección)", "Usa exactamente lo seleccionado. Sirve para corregir lo que eligió el automático."), GUILayout.Width(170)))
+            FloorFromSelection();
+        EditorGUILayout.EndHorizontal();
+
+        if (GUILayout.Button("Agregar otro piso de esta escena")) AddFloor();
+    }
+
+    private void FloorFromSelection()
+    {
+        if (!SelectionBounds(out _))
+        {
+            EditorUtility.DisplayDialog("Minimapa", "Selecciona en la jerarquía los bloques que forman este piso.", "OK");
+            return;
+        }
+
+        Undo.RecordObject(zone, "Piso desde la selección");
+        SetFloorObjects(Selection.gameObjects);
+        CalculateBounds(Selection.activeGameObject.scene);
+        SceneView.RepaintAll();
+
+        Debug.Log($"[Minimapa] Piso '{zone.displayName}': {zone.floorObjects.Count} bloques, altura {zone.floorBottom:0.##} a {zone.floorTop:0.##}.");
+    }
+
+    private void AutoFloorFromSelection()
+    {
+        var seeds = Selection.gameObjects.SelectMany(g => g.GetComponentsInChildren<Renderer>()).Where(IsLevelRenderer).ToList();
+        if (seeds.Count == 0)
+        {
+            EditorUtility.DisplayDialog("Minimapa", "Selecciona en la jerarquía un bloque del suelo de este piso.", "OK");
+            return;
+        }
+
+        const float heightTolerance = 1.5f;
+        const float touchGap = 0.3f;
+
+        Scene scene = Selection.activeGameObject.scene;
+        var candidates = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Renderer>()).Where(IsLevelRenderer).ToList();
+        var included = new HashSet<Renderer>();
+
+        // Desde cada bloque elegido, se expande a lo que lo toca y empieza a la misma altura.
+        foreach (IGrouping<GameObject, Renderer> seedGroup in seeds.GroupBy(r => Selection.gameObjects.First(g => r.transform.IsChildOf(g.transform))))
+        {
+            // Altura donde se camina: la cara de arriba si el bloque es una losa, o su base si es una sala entera.
+            Bounds main = seedGroup.OrderByDescending(r => r.bounds.size.x * r.bounds.size.z).First().bounds;
+            float floorY = main.size.y < 3f ? main.max.y : main.min.y;
+
+            // Paredes y muebles empiezan a esa altura; las losas del suelo (de cualquier grosor) terminan ahí.
+            bool OnFloor(Renderer r) =>
+                Mathf.Abs(r.bounds.min.y - floorY) <= heightTolerance ||
+                (r.bounds.size.y < 4f && Mathf.Abs(r.bounds.max.y - floorY) <= heightTolerance);
+
+            var band = candidates.Where(OnFloor).ToList();
+            var queue = new Queue<Renderer>(seedGroup);
+            foreach (Renderer seed in seedGroup) included.Add(seed);
+
+            while (queue.Count > 0)
+            {
+                Bounds current = queue.Dequeue().bounds;
+                current.Expand(touchGap * 2f);
+
+                for (int i = band.Count - 1; i >= 0; i--)
+                {
+                    if (!current.Intersects(band[i].bounds)) continue;
+                    if (included.Add(band[i])) queue.Enqueue(band[i]);
+                    band.RemoveAt(i);
+                }
+            }
+
+            // Lo que está dentro de esas salas aunque no toque el suelo (cosas sobre mesas, colgando, flotando).
+            var rooms = included.Where(r => r.bounds.size.x * r.bounds.size.z >= 4f && OnFloor(r))
+                                .Select(r => r.bounds).ToList();
+            float roomTop = included.Where(OnFloor).Max(r => r.bounds.max.y);
+
+            foreach (Renderer renderer in candidates)
+            {
+                if (included.Contains(renderer)) continue;
+
+                Vector3 c = renderer.bounds.center;
+                if (c.y < floorY - 3f || c.y > roomTop) continue;
+                if (rooms.Any(room => c.x >= room.min.x && c.x <= room.max.x && c.z >= room.min.z && c.z <= room.max.z))
+                    included.Add(renderer);
+            }
+        }
+
+        Undo.RecordObject(zone, "Piso automático");
+        SetFloorObjects(included.Select(r => r.gameObject));
+        Selection.objects = included.Select(r => (Object)r.gameObject).ToArray();
+        CalculateBounds(scene);
+        SceneView.RepaintAll();
+
+        Debug.Log($"[Minimapa] Piso '{zone.displayName}': {included.Count} objetos (quedaron seleccionados). Si falta o sobra algo, ajusta la selección y usa 'Piso exacto'.");
+    }
+
+    private static bool IsLevelRenderer(Renderer r) =>
+        r.enabled && r.gameObject.activeInHierarchy && !(r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer);
+
+    private void SetFloorObjects(IEnumerable<GameObject> objects)
+    {
+        zone.floorObjects.Clear();
+        zone.floorVolumes.Clear();
+
+        bool hasAll = false;
+        Bounds all = default;
+
+        foreach (GameObject go in objects)
+        {
+            bool has = false;
+            Bounds volume = default;
+            foreach (Renderer renderer in go.GetComponentsInChildren<Renderer>())
+                Encapsulate(ref volume, ref has, renderer.bounds);
+            if (!has) continue;
+
+            zone.floorObjects.Add(GetPath(go.transform));
+            zone.floorVolumes.Add(volume);
+            Encapsulate(ref all, ref hasAll, volume);
+        }
+
+        if (hasAll)
+        {
+            zone.floorBottom = all.min.y - 0.1f;
+            zone.floorTop = all.max.y + 0.1f;
+        }
+
+        EditorUtility.SetDirty(zone);
+    }
+
+    // Ruta con el índice de cada hijo ("Nivel#0/Sala#3/Wall#12"), porque suele haber nombres repetidos.
+    private static string GetPath(Transform t)
+    {
+        string segment = $"{t.name}#{t.GetSiblingIndex()}";
+        return t.parent == null ? segment : GetPath(t.parent) + "/" + segment;
+    }
+
+    private HashSet<Transform> ResolveFloorObjects(Scene scene)
+    {
+        var result = new HashSet<Transform>();
+        GameObject[] roots = scene.GetRootGameObjects();
+
+        foreach (string path in zone.floorObjects)
+        {
+            if (string.IsNullOrEmpty(path)) continue;
+
+            Transform current = null;
+            foreach (string segment in path.Split('/'))
+            {
+                int hash = segment.LastIndexOf('#');
+                string name = hash >= 0 ? segment.Substring(0, hash) : segment;
+                int index = hash >= 0 && int.TryParse(segment.Substring(hash + 1), out int i) ? i : -1;
+
+                Transform next = null;
+                if (current == null)
+                {
+                    foreach (GameObject root in roots)
+                        if (root.name == name && (index < 0 || root.transform.GetSiblingIndex() == index)) { next = root.transform; break; }
+                    if (next == null)
+                        foreach (GameObject root in roots)
+                            if (root.name == name) { next = root.transform; break; }
+                }
+                else
+                {
+                    if (index >= 0 && index < current.childCount && current.GetChild(index).name == name) next = current.GetChild(index);
+                    else next = current.Find(name);
+                }
+
+                current = next;
+                if (current == null) break;
+            }
+
+            if (current != null) result.Add(current);
+        }
+
+        if (result.Count < zone.floorObjects.Count)
+            Debug.LogWarning($"[Minimapa] '{zone.displayName}': {zone.floorObjects.Count - result.Count} objetos del piso ya no se encuentran (¿se movieron o renombraron?). Vuelve a crear el piso.");
+
+        return result;
+    }
+
+    // Todo lo que esté dentro de las salas del piso (suelo, muebles...) aunque no se haya elegido.
+    private bool InsideFloorRooms(Bounds bounds)
+    {
+        Vector3 c = bounds.center;
+        if (c.y < zone.floorBottom - 3f || c.y > zone.floorTop) return false;
+
+        foreach (Bounds room in zone.floorVolumes)
+            if (c.x >= room.min.x && c.x <= room.max.x && c.z >= room.min.z && c.z <= room.max.z && c.y >= room.min.y - 3f && c.y <= room.max.y)
+                return true;
+
+        return false;
+    }
+
+    private static bool IsUnder(Transform t, HashSet<Transform> roots)
+    {
+        for (; t != null; t = t.parent)
+            if (roots.Contains(t)) return true;
+        return false;
+    }
+
+    private static bool SelectionBounds(out Bounds bounds)
+    {
+        bounds = default;
+        bool has = false;
+
+        foreach (GameObject selected in Selection.gameObjects)
+            foreach (Renderer renderer in selected.GetComponentsInChildren<Renderer>())
+                Encapsulate(ref bounds, ref has, renderer.bounds);
+
+        return has;
     }
 
     private static bool SelectionHeight(out float low, out float high)
@@ -471,6 +682,7 @@ public class MinimapTools : EditorWindow
     {
         bool has = false;
         Bounds bounds = default;
+        HashSet<Transform> floorRoots = zone.HasFloorObjects ? ResolveFloorObjects(scene) : null;
 
         foreach (GameObject root in scene.GetRootGameObjects())
         {
@@ -478,7 +690,7 @@ public class MinimapTools : EditorWindow
             {
                 if (!renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
                 if (renderer is ParticleSystemRenderer || renderer is TrailRenderer || renderer is LineRenderer) continue;
-                if (!zone.InFloor(renderer.bounds)) continue;
+                if (floorRoots != null ? !IsUnder(renderer.transform, floorRoots) : !zone.InFloor(renderer.bounds)) continue;
 
                 Encapsulate(ref bounds, ref has, ToMapBounds(renderer.bounds));
             }
@@ -573,7 +785,7 @@ public class MinimapTools : EditorWindow
 
         if (zone.useFloor)
         {
-            found.RemoveAll(c => !zone.InFloor(c.transform.position.y));
+            found.RemoveAll(c => !zone.InFloor(c.transform.position));
             zone.regions.RemoveAll(r => r.checkpoint != null && !found.Exists(c => c.Data == r.checkpoint));
         }
 
@@ -599,7 +811,7 @@ public class MinimapTools : EditorWindow
         {
             foreach (UpgradePointPickup upgrade in root.GetComponentsInChildren<UpgradePointPickup>(true))
             {
-                if (!zone.InFloor(upgrade.transform.position.y)) continue;
+                if (!zone.InFloor(upgrade.transform.position)) continue;
                 var so = new SerializedObject(upgrade);
                 var data = so.FindProperty("pickupData").objectReferenceValue as Pickup_Data;
                 if (data == null) continue;
@@ -613,7 +825,7 @@ public class MinimapTools : EditorWindow
 
             foreach (SkillPickup skill in root.GetComponentsInChildren<SkillPickup>(true))
             {
-                if (!zone.InFloor(skill.transform.position.y)) continue;
+                if (!zone.InFloor(skill.transform.position)) continue;
                 var data = new SerializedObject(skill).FindProperty("pickupData").objectReferenceValue as Pickup_Data;
                 if (data != null && !zone.skillPickups.Contains(data)) zone.skillPickups.Add(data);
             }
@@ -663,6 +875,20 @@ public class MinimapTools : EditorWindow
             }
         }
 
+        // Piso por bloques: solo se ven los bloques de este piso.
+        var disabledRenderers = new List<Renderer>();
+        if (zone.HasFloorObjects)
+        {
+            HashSet<Transform> floorRoots = ResolveFloorObjects(scene);
+            foreach (GameObject root in scene.GetRootGameObjects())
+                foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>())
+                {
+                    if (!renderer.enabled || IsUnder(renderer.transform, floorRoots) || InsideFloorRooms(renderer.bounds)) continue;
+                    renderer.enabled = false;
+                    disabledRenderers.Add(renderer);
+                }
+        }
+
         bool fog = RenderSettings.fog;
         RenderSettings.fog = false;
 
@@ -704,7 +930,7 @@ public class MinimapTools : EditorWindow
             // que usan profundidad (agua) la calculan bien.
             const float fov = 2f;
             float distance = b.size.z * 0.5f / Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
-            float depthRange = zone.useFloor ? ceiling - zone.floorBottom + 0.5f : ceiling - b.min.y + 5f;
+            float depthRange = zone.useFloor ? ceiling - zone.floorBottom + 3f : ceiling - b.min.y + 5f;
             cam.orthographic = false;
             cam.fieldOfView = fov;
             cam.aspect = aspect;
@@ -764,6 +990,7 @@ public class MinimapTools : EditorWindow
             RenderSettings.ambientLight = ambientLight;
             RenderSettings.fog = fog;
             foreach (GameObject root in hidden) if (root != null) root.SetActive(true);
+            foreach (Renderer renderer in disabledRenderers) if (renderer != null) renderer.enabled = true;
             rt.Release();
             DestroyImmediate(rt);
             DestroyImmediate(cameraObject);

@@ -24,6 +24,12 @@ MonoBehaviour:
   - Ceiling
   - Techo
   - Roof
+  useFloor: 0
+  revealOnEnter: 0
+  floorBottom: 0
+  floorTop: 10
+  floorObjects: []
+  floorVolumes: []
   regions:
   - checkpoint: {fileID: 11400000, guid: c6cf7e116a6d24a4d8d29ceaf5774d7b, type: 2}
     worldPosition: {x: 785.2173, y: -186.63048, z: -23.886627}
@@ -53,13 +59,13 @@ MonoBehaviour:
   upgradePickups:
   - pickup: {fileID: 11400000, guid: b58efe26afcc7e3418777a1ac335337a, type: 2}
     points: 1
-  - pickup: {fileID: 11400000, guid: cae563da82938ce4db7722a2676b5ad3, type: 2}
-    points: 2
   - pickup: {fileID: 11400000, guid: d04b704fa7613e74297d98f39fd5a4f2, type: 2}
     points: 2
   - pickup: {fileID: 11400000, guid: 6db0af0996a208d4d81a704e292d003b, type: 2}
-    points: 1
+    points: 2
   - pickup: {fileID: 11400000, guid: a2678acaf68ebab4dacc4a99d272066e, type: 2}
+    points: 1
+  - pickup: {fileID: 11400000, guid: cae563da82938ce4db7722a2676b5ad3, type: 2}
     points: 1
   - pickup: {fileID: 11400000, guid: 4ec5b1293d006d84392002254455681e, type: 2}
     points: 1
