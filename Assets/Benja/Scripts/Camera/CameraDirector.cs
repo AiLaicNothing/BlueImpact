@@ -33,6 +33,16 @@ public class CameraDirector : MonoBehaviour
 
     private CinemachineBlendDefinition pendingBlend;
 
+    // Backup for the override: the player's Brain (on Lune 2.0 / Solis 2.0) gets the requested
+    // blend as its Default Blend for that one transition, then its own value is restored.
+    private CinemachineBrain blendBrain;
+
+    private CinemachineBlendDefinition brainDefaultBlend;
+
+    private bool brainBlendPushed;
+
+    private Coroutine brainRestoreRoutine;
+
     private static readonly Dictionary<int, CinemachineCamera> registry = new();
 
     public static void Register(int id, CinemachineCamera cam)
@@ -69,11 +79,6 @@ public class CameraDirector : MonoBehaviour
     }
 
     // =========================
-    // SETTINGS / STATE
-    // =========================
-
-
-    // =========================
     // LIFECYCLE
     // =========================
 
@@ -81,6 +86,9 @@ public class CameraDirector : MonoBehaviour
     {
         if (Instance != null && Instance != this)
         {
+            Debug.LogWarning($"[CameraDirector] Duplicate CameraDirector on '{name}' " +
+                             $"(scene '{gameObject.scene.name}'), destroying it.", this);
+
             Destroy(gameObject);
             return;
         }
@@ -90,6 +98,10 @@ public class CameraDirector : MonoBehaviour
 
     private void OnEnable()
     {
+        // A duplicate (destroyed in Awake) must not take over the blend override:
+        // its OnDisable would clear it for everyone and every blend would become a Cut.
+        if (Instance != null && Instance != this) return;
+
         CinemachineCore.GetBlendOverride = OnBlendOverride;
     }
 
@@ -99,6 +111,14 @@ public class CameraDirector : MonoBehaviour
         {
             CinemachineCore.GetBlendOverride = null;
         }
+
+        if (brainRestoreRoutine != null)
+        {
+            StopCoroutine(brainRestoreRoutine);
+            brainRestoreRoutine = null;
+        }
+
+        RestoreBrainBlend();
     }
 
     private void Start()
@@ -349,6 +369,17 @@ public class CameraDirector : MonoBehaviour
 
         blendTarget = target;
         pendingBlend = blend;
+
+        // If something replaced or cleared the global override, take it back.
+        if (CinemachineCore.GetBlendOverride != OnBlendOverride)
+        {
+            Debug.LogWarning("[CameraDirector] Blend override was lost (another CameraDirector?), re-assigning it.", this);
+            CinemachineCore.GetBlendOverride = OnBlendOverride;
+        }
+
+        // Backup: the player's Brain uses this blend for this transition too,
+        // so it never falls back to the prefab's Default Blend (Cut on Lune 2.0).
+        PushBrainBlend(blend);
     }
 
     private CinemachineBlendDefinition OnBlendOverride(ICinemachineCamera fromCam, ICinemachineCamera toCam,
@@ -369,5 +400,63 @@ public class CameraDirector : MonoBehaviour
 
         // Everything else uses the Brain's Default Blend / Custom Blends asset.
         return defaultBlend;
+    }
+
+    // =========================
+    // BRAIN BACKUP
+    // =========================
+
+    private static CinemachineBrain FindBrain()
+    {
+        // The Brain lives on the player prefab (Lune 2.0 / Solis 2.0), so look it up each time
+        // (it changes when the character is swapped or respawned).
+        Camera main = Camera.main;
+        if (main != null && main.TryGetComponent(out CinemachineBrain brain)) return brain;
+
+        return FindAnyObjectByType<CinemachineBrain>();
+    }
+
+    private void PushBrainBlend(CinemachineBlendDefinition blend)
+    {
+        CinemachineBrain brain = FindBrain();
+
+        if (brain == null)
+        {
+            if (debug) Debug.LogWarning("[CameraDirector] No CinemachineBrain found for the blend backup.", this);
+            return;
+        }
+
+        if (!brainBlendPushed || blendBrain != brain)
+        {
+            RestoreBrainBlend();
+
+            blendBrain = brain;
+            brainDefaultBlend = brain.DefaultBlend;
+            brainBlendPushed = true;
+        }
+
+        brain.DefaultBlend = blend;
+
+        if (brainRestoreRoutine != null) StopCoroutine(brainRestoreRoutine);
+        brainRestoreRoutine = StartCoroutine(RestoreBrainBlendLater());
+    }
+
+    private IEnumerator RestoreBrainBlendLater()
+    {
+        // The Brain reads the blend in LateUpdate, the frame the live camera changes.
+        yield return null;
+        yield return null;
+        yield return null;
+
+        brainRestoreRoutine = null;
+        RestoreBrainBlend();
+    }
+
+    private void RestoreBrainBlend()
+    {
+        if (brainBlendPushed && blendBrain != null) blendBrain.DefaultBlend = brainDefaultBlend;
+
+        brainBlendPushed = false;
+        blendBrain = null;
     }
 }
