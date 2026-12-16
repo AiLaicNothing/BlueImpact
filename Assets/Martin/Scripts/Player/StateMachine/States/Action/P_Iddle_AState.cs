@@ -7,13 +7,14 @@ public class P_Iddle_AState : PlayerState
     {
         Debug.Log("Enter Iddle Action State");
         timerIdle2 = 0;
+        idle2Active = false;
+        hasEnteredIdle2 = false;
         if (player.Anim != null)
         {
             int idle = Animator.StringToHash("Idle");
 
             if (player.Anim.HasState(0, idle) && player.IsGrounded())
             {
-                player.Anim.SetBool("Idle2", false);
                 player.Anim.SetBool("Idle", true);
             }
             else
@@ -152,28 +153,34 @@ public class P_Iddle_AState : PlayerState
     void Idle2()
     {
         int idle2 = Animator.StringToHash("Idle2");
-        if (timerIdle2 < 5f && !idle2Active)
+        int idle = Animator.StringToHash("Idle");
+        AnimatorStateInfo stateInfo = player.Anim.GetCurrentAnimatorStateInfo(0);
+        if (idle2Active)
+        {
+            if (stateInfo.shortNameHash == idle2)
+            {
+                hasEnteredIdle2 = true;
+            }
+            if (hasEnteredIdle2 && stateInfo.shortNameHash == idle2 && !player.Anim.IsInTransition(0))
+            {
+                idle2Active = false;
+                hasEnteredIdle2 = false;
+                timerIdle2 = 0f;
+            }
+            return;
+        }
+        if (stateInfo.shortNameHash == idle && !player.Anim.IsInTransition(0))
         {
             timerIdle2 += Time.deltaTime;
-        }
-        if (player.Anim.IsInTransition(0) && player.Anim.GetBool(idle2))
-        {
-            idle2Active = false;
-            player.Anim.SetBool("Idle2", false);
-        }
-        if (timerIdle2 >= 5f && !player.Anim.GetBool(idle2))
-        {
-            if (player.Anim != null)
+
+            if (timerIdle2 >= 8f)
             {
                 if (player.Anim.HasState(0, idle2))
                 {
-                    player.Anim.SetBool("Idle2", true);
+                    player.Anim.SetTrigger("Idle2");
                     idle2Active = true;
-                    timerIdle2 = 0;
-                }
-                else
-                {
-                    Debug.Log("[PlayerAnimator] is missing idle2 State");
+                    hasEnteredIdle2 = false;
+                    timerIdle2 = 0f;
                 }
             }
         }
@@ -181,7 +188,9 @@ public class P_Iddle_AState : PlayerState
     public override void OnExit()
     {
         timerIdle2 = 0;
-        player.Anim.SetBool("Idle2", false);
+        idle2Active = false;
+        hasEnteredIdle2 = false;
+        player.Anim.ResetTrigger("Idle2");
         player.Anim.SetBool("Walking", false);
         player.Anim.SetBool("Idle", false);
     }
