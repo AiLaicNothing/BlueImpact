@@ -125,6 +125,9 @@ public class DialogueLine
     [Tooltip("Voice when playing as Solis. Empty = use the shared Voice.")]
     public AudioClip solisVoice;
 
+    [Tooltip("Go to the next line by itself when the voice line finishes (the player can still press to advance earlier).")]
+    public bool advanceWhenVoiceEnds;
+
     [Header("Camera")]
     public DialogueCameraAction cameraAction = DialogueCameraAction.None;
     public DialogueCameraTarget cameraTarget = DialogueCameraTarget.AsConfigured;
@@ -137,8 +140,6 @@ public class DialogueLine
     // =========================
     // TEXT / VOICE RESOLUTION
     // =========================
-    // Works on every line (player or NPC), so an NPC can also answer
-    // differently depending on who they are talking to.
 
     public string GetText()
     {

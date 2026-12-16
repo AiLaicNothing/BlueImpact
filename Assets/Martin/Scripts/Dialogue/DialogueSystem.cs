@@ -24,9 +24,13 @@ public class DialogueSystem : MonoBehaviour
 
     [Header("Typing")]
     [SerializeField, Min(0f)] private float defaultCharactersPerSecond = 40f;
-    [Tooltip("Optional blip played while typing (used only when the line has no voice).")]
-    [SerializeField] private AudioClip typingBlip;
-    [SerializeField, Min(1)] private int blipEveryNCharacters = 2;
+
+    [Header("Voice")]
+    [Tooltip("Cut the voice line when the player advances to the next line. " +
+             "If off, it keeps playing until the next line's voice starts or the dialogue ends.")]
+    [SerializeField] private bool stopVoiceOnAdvance = true;
+    [Tooltip("Pause after a voice line ends before a line set to 'Advance When Voice Ends' moves on.")]
+    [SerializeField, Min(0f)] private float delayAfterVoice = 0.3f;
 
     [Header("Input")]
     [Tooltip("Optional. Completes the line / goes to the next one.")]
@@ -176,21 +180,23 @@ public class DialogueSystem : MonoBehaviour
             AudioClip voice = line.GetVoice();
             PlayVoice(voice);
 
-            yield return TypeLine(line, voice);
+            yield return TypeLine(line);
             if (skipRequested) break;
 
             // Don't let the press that completed the text also skip the line.
             yield return null;
 
-            yield return WaitForNext(line);
+            yield return WaitForNext(line, voice);
             if (skipRequested) break;
+
+            if (stopVoiceOnAdvance && voiceSource != null) voiceSource.Stop();
         }
 
         routine = null;
         Finish();
     }
 
-    private IEnumerator TypeLine(DialogueLine line, AudioClip voice)
+    private IEnumerator TypeLine(DialogueLine line)
     {
         int total = ui.CharacterCount;
         float cps = line.charactersPerSecond > 0f ? line.charactersPerSecond : defaultCharactersPerSecond;
@@ -217,12 +223,6 @@ public class DialogueSystem : MonoBehaviour
 
             if (next != visible)
             {
-                if (voice == null && typingBlip != null && voiceSource != null &&
-                    next / blipEveryNCharacters != visible / blipEveryNCharacters)
-                {
-                    voiceSource.PlayOneShot(typingBlip);
-                }
-
                 visible = next;
                 ui.SetVisibleCharacters(visible);
             }
@@ -233,19 +233,28 @@ public class DialogueSystem : MonoBehaviour
         ui.RevealAll();
     }
 
-    private IEnumerator WaitForNext(DialogueLine line)
+    private IEnumerator WaitForNext(DialogueLine line, AudioClip voice)
     {
-        bool auto = line.autoAdvanceAfter > 0f;
-        ui.SetContinueVisible(!auto);
+        bool waitVoice = line.advanceWhenVoiceEnds && voice != null && voiceSource != null;
+        bool autoTimer = line.autoAdvanceAfter > 0f;
+        ui.SetContinueVisible(!waitVoice && !autoTimer);
 
         float timer = 0f;
+        float afterVoice = 0f;
 
         while (true)
         {
             if (CheckSkip()) break;
             if (AdvancePressed()) break;
 
-            if (auto)
+            // The voice line finished (don't count while the game is paused).
+            if (waitVoice && Time.timeScale > 0f && !voiceSource.isPlaying)
+            {
+                afterVoice += Time.deltaTime;
+                if (afterVoice >= delayAfterVoice) break;
+            }
+
+            if (autoTimer)
             {
                 timer += Time.deltaTime;
                 if (timer >= line.autoAdvanceAfter) break;
@@ -329,8 +338,7 @@ public class DialogueSystem : MonoBehaviour
         }
 
         Transform t = target == DialogueCameraTarget.PlayerHead
-            ? CinematicUtils.GetHead(player)
-            : player.transform;
+            ? CinematicUtils.GetHead(player) : player.transform;
 
         request.followTarget = t;
         request.lookAtTarget = t;
