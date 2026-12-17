@@ -520,6 +520,11 @@ public class LockOnTarget : MonoBehaviour
             if (enemy.IsChildOf(transform.root))
                 continue;
 
+            // Los objetos destructibles (cajas, jarrones...) se pueden romper pero no fijar.
+            if (enemy.GetComponentInParent<DestructibleObjects>() != null ||
+                enemy.GetComponentInChildren<DestructibleObjects>() != null)
+                continue;
+
             // Avoid duplicate targets.
             if (targets.Contains(enemy))
                 continue;
