@@ -1615,6 +1615,15 @@ public class PlayerControl : Controller, IDamageable
         stats.RestoreCurrentStat(StatsType.Health, amount);
     }
 
+    // Botón "Reaparecer" de la pausa: muere a propósito y sigue el mismo camino que una muerte normal.
+    public void ForceDeath()
+    {
+        if (isDead) return;
+
+        stats.ConsumeStat(StatsType.Health, 999999);
+        OnDead();
+    }
+
     private void OnDead()
     {
         isDead = true;  // ✅ SETEAR PRIMERO

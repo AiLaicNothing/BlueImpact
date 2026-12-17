@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -14,6 +15,9 @@ public class PauseManager : MonoBehaviour
     [SerializeField] private Button resumeButton;
     [SerializeField] private Button settingsButton;
     [SerializeField] private Button exitMenuButton;
+    [Tooltip("Muere a propósito para reaparecer en el último checkpoint (o en el spawn si no hay). Si está vacío se crea copiando el botón Salir.")]
+    [SerializeField] private Button respawnButton;
+    [SerializeField] private string respawnButtonText = "REAPARECER";
 
     [Header("Settings")]
     [SerializeField] private MenuSettingsUI gameplaySettingsUI;
@@ -60,6 +64,10 @@ public class PauseManager : MonoBehaviour
 
         if (exitMenuButton != null)
             exitMenuButton.onClick.AddListener(ExitToMenu);
+
+        if (respawnButton == null) respawnButton = CreateRespawnButton();
+        if (respawnButton != null)
+            respawnButton.onClick.AddListener(RespawnFromPause);
 
         SetPanelVisible(false);
 
@@ -159,6 +167,45 @@ public class PauseManager : MonoBehaviour
     {
         if (gameplaySettingsUI != null)
             gameplaySettingsUI.Open();
+    }
+
+    // Para cuando el jugador se queda atrapado: funciona como morir.
+    public void RespawnFromPause()
+    {
+        PlayerControl player = PlayerSpawn_Manager.Instance != null ? PlayerSpawn_Manager.Instance.CurrentPlayerControl : null;
+        if (player == null || player.isDead) return;
+
+        Resume();
+        player.ForceDeath();
+    }
+
+    // Copia el botón Salir justo encima de él y baja Salir un puesto.
+    private Button CreateRespawnButton()
+    {
+        if (exitMenuButton == null) return null;
+
+        var exitRect = (RectTransform)exitMenuButton.transform;
+        GameObject copy = Instantiate(exitMenuButton.gameObject, exitRect.parent);
+        copy.name = "Respawn_Button";
+        copy.transform.SetSiblingIndex(exitRect.GetSiblingIndex());
+
+        var button = copy.GetComponent<Button>();
+        button.onClick = new Button.ButtonClickedEvent();
+
+        foreach (TMP_Text text in copy.GetComponentsInChildren<TMP_Text>(true))
+            text.text = respawnButtonText;
+
+        // El icono de Salir (la puerta) no corresponde.
+        foreach (Image image in copy.GetComponentsInChildren<Image>(true))
+            if (image != button.targetGraphic) image.enabled = false;
+
+        if (exitRect.parent.GetComponent<LayoutGroup>() == null && settingsButton != null)
+        {
+            float step = ((RectTransform)settingsButton.transform).anchoredPosition.y - exitRect.anchoredPosition.y;
+            exitRect.anchoredPosition -= new Vector2(0f, step);
+        }
+
+        return button;
     }
 
     public void ExitToMenu()

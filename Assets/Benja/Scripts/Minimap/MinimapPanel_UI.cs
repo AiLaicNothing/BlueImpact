@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -611,10 +612,20 @@ public class MinimapPanel_UI : MonoBehaviour
             regions.Add((region, isNew, center, shape, reach));
         }
 
-        // Zonas que se descubren al entrar: todo el mapa a la vez, desde el centro hacia afuera.
-        bool areaKnown = MapExploration.IsVisited(zone);
-        bool areaNew = MapExploration.IsPending(zone);
+        // Todo el mapa a la vez: zonas que se descubren al entrar, o al tener todos sus checkpoints.
+        int checkpointRegions = zone.regions.Count(r => r != null && r.checkpoint != null);
+        bool allCheckpoints = checkpointRegions > 0 && regions.Count(r => r.region.checkpoint != null) >= checkpointRegions;
+        bool lastWasNew = allCheckpoints && regions.Any(r => r.isNew);
+
+        bool areaKnown = MapExploration.IsVisited(zone) || allCheckpoints;
+        bool areaNew = MapExploration.IsPending(zone) || lastWasNew;
         anyNew |= areaNew;
+
+        // Desde el checkpoint recién descubierto (o el centro) hacia afuera.
+        Vector2 fullOrigin = new(size.x * 0.5f, size.z * 0.5f);
+        foreach (var r in regions)
+            if (r.isNew) { fullOrigin = r.center; break; }
+        float fullReach = Mathf.Max(1f, new Vector2(size.x, size.z).magnitude);
 
         for (int y = 0; y < height; y++)
         {
@@ -666,8 +677,8 @@ public class MinimapPanel_UI : MonoBehaviour
 
                 if (areaKnown && areaNew)
                 {
-                    fresh = 1f;
-                    order = Mathf.Min(order, Mathf.Clamp01(Vector2.Distance(new Vector2(u, v), new Vector2(0.5f, 0.5f)) * 0.9f + c * 0.25f));
+                    if (known < 1f) fresh = 1f;
+                    order = Mathf.Min(order, Mathf.Clamp01(Vector2.Distance(point, fullOrigin) / fullReach * 1.2f + c * 0.25f));
                 }
                 else if (areaKnown) known = 1f;
 

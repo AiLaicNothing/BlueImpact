@@ -15,6 +15,9 @@ public class Inventory_UI : MonoBehaviour
     [SerializeField] private Button keyItems;
     [SerializeField] private Button collectablesItems;
     [SerializeField] private Button logItems;
+    [Tooltip("Tinte de las categorías que no están abiertas.")]
+    [SerializeField] private Color inactiveCategoryTint = new(0.45f, 0.45f, 0.5f, 1f);
+    [SerializeField] private float activeCategoryScale = 1.1f;
 
     [Header("Scroll Items")]
     [SerializeField] private Transform itemContainer;
@@ -26,6 +29,9 @@ public class Inventory_UI : MonoBehaviour
     private Item_Data currentItem;
 
     private ItemType currentType = ItemType.Key;
+
+    private readonly Dictionary<Graphic, Color> baseColors = new();
+    private readonly Dictionary<Transform, Vector3> baseScales = new();
 
     private void OnEnable()
     {
@@ -48,6 +54,7 @@ public class Inventory_UI : MonoBehaviour
         // Default category when opening the inventory.
         currentType = ItemType.Key;
         RefreshItemEntries();
+        UpdateCategoryButtons();
     }
 
     private void OnDisable()
@@ -93,6 +100,44 @@ public class Inventory_UI : MonoBehaviour
 
         currentType = type;
         RefreshItemEntries();
+        UpdateCategoryButtons();
+    }
+
+    // Solo la categoría abierta se ve encendida (y un poco más grande); las demás se oscurecen.
+    private void UpdateCategoryButtons()
+    {
+        HighlightCategory(keyItems, currentType == ItemType.Key);
+        HighlightCategory(collectablesItems, currentType == ItemType.collectable);
+        HighlightCategory(logItems, currentType == ItemType.Lore);
+
+        if (UnityEngine.EventSystems.EventSystem.current != null)
+            UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+    }
+
+    private void HighlightCategory(Button button, bool active)
+    {
+        if (button == null) return;
+
+        Color tint = inactiveCategoryTint;
+
+        ColorBlock colors = button.colors;
+        colors.normalColor = active ? Color.white : tint;
+        colors.selectedColor = colors.normalColor;
+        colors.highlightedColor = active ? Color.white : Color.Lerp(tint, Color.white, 0.6f);
+        button.colors = colors;
+
+        // El marco lo tiñe el botón; los iconos de adentro se tiñen aquí.
+        foreach (Graphic graphic in button.GetComponentsInChildren<Graphic>(true))
+        {
+            if (graphic == button.targetGraphic) continue;
+            if (!baseColors.TryGetValue(graphic, out Color baseColor)) baseColors[graphic] = baseColor = graphic.color;
+
+            graphic.color = active ? baseColor : new Color(baseColor.r * tint.r, baseColor.g * tint.g, baseColor.b * tint.b, baseColor.a);
+        }
+
+        Transform t = button.transform;
+        if (!baseScales.TryGetValue(t, out Vector3 baseScale)) baseScales[t] = baseScale = t.localScale;
+        t.localScale = active ? baseScale * activeCategoryScale : baseScale;
     }
 
     #endregion

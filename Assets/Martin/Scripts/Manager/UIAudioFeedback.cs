@@ -1,5 +1,7 @@
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
@@ -14,9 +16,13 @@ public class UIAudioFeedback : MonoBehaviour
 
     [SerializeField] private AudioClip selectSound;
     [SerializeField] private AudioClip hoverSound;
+    [Tooltip("Opcional: suena al hacer clic en cualquier botón.")]
+    [SerializeField] private AudioClip clickSound;
     [SerializeField] private float soundVolume = 0.5f;
 
     private GameObject lastSelectedButton;
+    private GameObject lastHovered;
+    private readonly List<RaycastResult> hits = new();
 
     private void Awake()
     {
@@ -39,6 +45,8 @@ public class UIAudioFeedback : MonoBehaviour
         if (eventSystem == null || Audio_Manager.Instance == null)
             return;
 
+        UpdatePointer(eventSystem);
+
         // ✅ DETECTAR CAMBIO DE SELECCIÓN
         GameObject currentSelected = eventSystem.currentSelectedGameObject;
 
@@ -60,5 +68,55 @@ public class UIAudioFeedback : MonoBehaviour
         {
             lastSelectedButton = null;
         }
+    }
+
+    // Hover y clic con mouse (o el cursor del mando) sobre cualquier botón de cualquier escena.
+    private void UpdatePointer(EventSystem eventSystem)
+    {
+        Pointer pointer = Pointer.current;
+        if (pointer == null) return;
+
+        var data = new PointerEventData(eventSystem) { position = pointer.position.ReadValue() };
+        hits.Clear();
+        eventSystem.RaycastAll(data, hits);
+
+        GameObject hovered = null;
+        if (hits.Count > 0)
+        {
+            Selectable selectable = hits[0].gameObject.GetComponentInParent<Selectable>();
+            if (selectable != null && selectable.IsInteractable()) hovered = selectable.gameObject;
+        }
+
+        if (hovered != lastHovered)
+        {
+            lastHovered = hovered;
+            if (hovered != null && !HasOwnHoverSound(hovered)) Play(hoverSound);
+        }
+
+        if (hovered != null && pointer.press.wasPressedThisFrame) Play(clickSound);
+    }
+
+    // Los botones que ya tienen un Event Trigger de "Pointer Enter" suenan solos; así no suena doble.
+    private static bool HasOwnHoverSound(GameObject target)
+    {
+        EventTrigger trigger = target.GetComponent<EventTrigger>();
+        if (trigger == null) return false;
+
+        foreach (EventTrigger.Entry entry in trigger.triggers)
+        {
+            if (entry.eventID != EventTriggerType.PointerEnter) continue;
+
+            // Un Event Trigger vacío ("No Function") no cuenta.
+            for (int i = 0; i < entry.callback.GetPersistentEventCount(); i++)
+                if (entry.callback.GetPersistentTarget(i) != null && !string.IsNullOrEmpty(entry.callback.GetPersistentMethodName(i)))
+                    return true;
+        }
+
+        return false;
+    }
+
+    private void Play(AudioClip clip)
+    {
+        if (clip != null) Audio_Manager.Instance.PlaySFX(clip, soundVolume);
     }
 }
