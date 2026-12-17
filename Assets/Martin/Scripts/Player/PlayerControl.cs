@@ -474,7 +474,7 @@ public class PlayerControl : Controller, IDamageable
         Vector3 origin = col.bounds.center;
         float feetOffset = rb.position.y - col.bounds.min.y;   // distance from pivot to collider bottom
 
-        if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, snapMaxDistance, 
+        if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, snapMaxDistance,
             groundMask, QueryTriggerInteraction.Ignore))
         {
             Vector3 p = rb.position;
@@ -1650,21 +1650,36 @@ public class PlayerControl : Controller, IDamageable
 
     // Único control del loop de pasos. Solo suena al caminar en el suelo:
     // no en dash, ataque, aire, muerte, cinemática ni con el personaje bloqueado.
+    [Tooltip("Segundos que los pasos siguen sonando si se pierde el suelo un instante (bordes de rampas, escalones).")]
+    [SerializeField] private float footstepGroundGrace = 0.12f;
+    private float footstepGroundTimer;
+
     private void UpdateFootsteps()
     {
+        // Usa el estado del controlador en vez de la velocidad vertical:
+        // en rampas la velocidad Y es alta aunque el jugador esté caminando.
+        // Sliding (pendiente demasiado empinada) no cuenta como caminar.
+        if (currentState == ControllerState.Grounded)
+            footstepGroundTimer = footstepGroundGrace;
+        else if (currentState == ControllerState.Jumping || currentState == ControllerState.Rising)
+            footstepGroundTimer = 0f; // al saltar se corta al instante
+        else
+            footstepGroundTimer -= Time.deltaTime; // perdón breve al cambiar de pendiente
+
         bool canWalk =
             !isDead &&
             !IsInputLocked &&
             !blockVelocity &&
             (!isPerformingAct || canMoveWhileActing) &&
-            IsGrounded() &&
-            Input.moveInput.magnitude > 0.1f &&
-            Mathf.Abs(rb.linearVelocity.y) < 1f;
+            footstepGroundTimer > 0f &&
+            Input.moveInput.magnitude > 0.1f;
 
-        Vector3 flatVelocity = rb.linearVelocity;
-        flatVelocity.y = 0f;
+        // Velocidad a lo largo del suelo (sirve igual en plano y en rampa)
+        Vector3 groundVelocity = mover.IsGrounded()
+            ? Vector3.ProjectOnPlane(rb.linearVelocity, mover.GetGroundNormal())
+            : Vector3.ProjectOnPlane(rb.linearVelocity, tr.up);
 
-        if (canWalk && flatVelocity.magnitude > 0.1f)
+        if (canWalk && groundVelocity.magnitude > 0.1f)
             PlayFootstepLoop();
         else
             StopFootsteps();
@@ -1809,4 +1824,3 @@ public class PlayerControl : Controller, IDamageable
 
     #endregion
 }
-

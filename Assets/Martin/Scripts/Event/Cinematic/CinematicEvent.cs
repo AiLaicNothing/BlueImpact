@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.Serialization;
 
 // One-time cinematic fired by a trigger zone:
 //  1. Player enters -> GameMode.Cutscene (input locked)
@@ -22,14 +23,21 @@ public class CinematicEvent : MonoBehaviour
     [Header("Timing")]
     [Tooltip("Small pause after locking input so the player settles into Idle.")]
     [SerializeField, Min(0f)] private float delayBeforeCamera = 0.25f;
-    [Tooltip("Extra wait after the camera blend finished, before coughing.")]
+    [Tooltip("Extra wait after the camera blend finished, before coughing / dialogue.")]
     [SerializeField, Min(0f)] private float holdBeforeCough = 0.2f;
     [Tooltip("Wait after the dialogue before returning control.")]
     [SerializeField, Min(0f)] private float delayAfterDialogue = 0.3f;
 
-    [Header("Face Camera")]
-    [Tooltip("Camera that frames the player's face. Hold Until Released is forced on.")]
-    [SerializeField] private CameraRequest faceCamera;
+    [Header("Camera")]
+    [Tooltip("ON: the camera frames the player's face (and the player coughs).\n" +
+             "OFF: the camera is used exactly as set up in its CameraRequest, to show other things " +
+             "(no auto placement, no head Follow/LookAt, no cough).")]
+    [SerializeField] private bool facePlayer = true;
+    [Tooltip("Camera used by the cinematic. Hold Until Released is forced on.")]
+    [FormerlySerializedAs("faceCamera")]
+    [SerializeField] private CameraRequest cinematicCamera;
+
+    [Header("Face Camera (only when Face Player is ON)")]
     [Tooltip("Place the camera in front of the player's face by code. " +
              "Use a CinemachineCamera with Position/Rotation Control = None. " +
              "If off, Follow/LookAt are set to the head and the camera's own components frame it.")]
@@ -41,7 +49,7 @@ public class CinematicEvent : MonoBehaviour
     [Tooltip("Used when the rig is not Humanoid: first child whose name contains this.")]
     [SerializeField] private string headBoneName = "Head";
 
-    [Header("Cough")]
+    [Header("Cough (only when Face Player is ON)")]
     [Tooltip("Trigger parameter in the player's Animator Controller.")]
     [SerializeField] private string coughTrigger = "Cough";
     [Tooltip("How long to wait for the cough animation before the dialogue starts.")]
@@ -67,7 +75,7 @@ public class CinematicEvent : MonoBehaviour
 
     private Collider trigger;
     private PlayerControl player;
-    private CameraRequest activeFaceCamera;
+    private CameraRequest activeCamera;
     private Coroutine routine;
     private bool isPlaying;
     private bool isCompleted;
@@ -192,7 +200,7 @@ public class CinematicEvent : MonoBehaviour
 
     private IEnumerator Sequence()
     {
-        if (debug) Debug.Log("[CinematicEvent] Started.", this);
+        if (debug) Debug.Log($"[CinematicEvent] Started. Face Player: {facePlayer}", this);
 
         // STEP 1: Cutscene mode -> PlayerControl locks itself (input, rigidbody, idle).
         SetCutsceneMode(true);
@@ -200,16 +208,21 @@ public class CinematicEvent : MonoBehaviour
 
         if (delayBeforeCamera > 0f) yield return new WaitForSeconds(delayBeforeCamera);
 
-        // STEP 2: Camera to the player's face.
-        Transform head = CinematicUtils.GetHead(player, headBoneName);
-        PlayFaceCamera(head);
+        // STEP 2: Camera -> player's face, or whatever the CameraRequest shows.
+        Transform head = facePlayer ? CinematicUtils.GetHead(player, headBoneName) : null;
 
-        float blend = CinematicUtils.BlendInTime(activeFaceCamera);
+        if (facePlayer) PlayFaceCamera(head);
+        else PlayOtherCamera();
+
+        float blend = CinematicUtils.BlendInTime(activeCamera);
         if (blend + holdBeforeCough > 0f) yield return new WaitForSeconds(blend + holdBeforeCough);
 
-        // STEP 3: Cough.
-        PlayCough(head);
-        if (coughDuration > 0f) yield return new WaitForSeconds(coughDuration);
+        // STEP 3: Cough (only when showing the player's face).
+        if (facePlayer)
+        {
+            PlayCough(head);
+            if (coughDuration > 0f) yield return new WaitForSeconds(coughDuration);
+        }
 
         // STEP 4: Dialogue.
         yield return PlayDialogue();
@@ -217,7 +230,7 @@ public class CinematicEvent : MonoBehaviour
         if (delayAfterDialogue > 0f) yield return new WaitForSeconds(delayAfterDialogue);
 
         // STEP 5: Back to gameplay.
-        ReleaseFaceCamera();
+        ReleaseCamera();
         SetCutsceneMode(false);
 
         // STEP 6: Save so it never plays again.
@@ -233,18 +246,22 @@ public class CinematicEvent : MonoBehaviour
         if (debug) Debug.Log("[CinematicEvent] Finished and saved.", this);
     }
 
+    // =========================
+    // CAMERA
+    // =========================
+
     private void PlayFaceCamera(Transform head)
     {
-        activeFaceCamera = CinematicUtils.CopyForCinematic(faceCamera);
-        if (activeFaceCamera == null) return;
+        activeCamera = CinematicUtils.CopyForCinematic(cinematicCamera);
+        if (activeCamera == null) return;
 
-        if (activeFaceCamera.camera == null && autoPlaceFaceCamera)
+        if (activeCamera.camera == null && autoPlaceFaceCamera)
         {
             Debug.LogWarning("[CinematicEvent] Auto Place needs the Camera field assigned (not only Camera ID). " +
                              "Using Follow/LookAt instead.", this);
         }
 
-        if (autoPlaceFaceCamera && activeFaceCamera.camera != null && head != null)
+        if (autoPlaceFaceCamera && activeCamera.camera != null && head != null)
         {
             Transform root = player.transform;
 
@@ -255,29 +272,48 @@ public class CinematicEvent : MonoBehaviour
             Vector3 focus = head.position + Vector3.up * faceHeightOffset;
             Vector3 position = focus + forward * faceDistance + right * faceSideOffset;
 
-            activeFaceCamera.camera.transform.SetPositionAndRotation(
+            activeCamera.camera.transform.SetPositionAndRotation(
                 position, Quaternion.LookRotation(focus - position, Vector3.up));
 
             // Don't let the request override the placed transform.
-            activeFaceCamera.followTarget = null;
-            activeFaceCamera.lookAtTarget = null;
+            activeCamera.followTarget = null;
+            activeCamera.lookAtTarget = null;
         }
         else if (head != null)
         {
-            activeFaceCamera.followTarget = head;
-            activeFaceCamera.lookAtTarget = head;
+            activeCamera.followTarget = head;
+            activeCamera.lookAtTarget = head;
         }
 
-        CinematicUtils.PlayCamera(activeFaceCamera);
+        CinematicUtils.PlayCamera(activeCamera);
     }
 
-    private void ReleaseFaceCamera()
+    // Uses the CameraRequest exactly as configured (its own position, Follow and LookAt).
+    private void PlayOtherCamera()
     {
-        if (activeFaceCamera == null) return;
+        activeCamera = CinematicUtils.CopyForCinematic(cinematicCamera);
 
-        CinematicUtils.ReleaseCamera(activeFaceCamera);
-        activeFaceCamera = null;
+        if (activeCamera == null)
+        {
+            Debug.LogWarning("[CinematicEvent] Face Player is OFF but no Cinematic Camera is assigned: " +
+                             "the gameplay camera stays active.", this);
+            return;
+        }
+
+        CinematicUtils.PlayCamera(activeCamera);
     }
+
+    private void ReleaseCamera()
+    {
+        if (activeCamera == null) return;
+
+        CinematicUtils.ReleaseCamera(activeCamera);
+        activeCamera = null;
+    }
+
+    // =========================
+    // COUGH / DIALOGUE
+    // =========================
 
     private void PlayCough(Transform head)
     {
@@ -341,7 +377,7 @@ public class CinematicEvent : MonoBehaviour
             DialogueSystem.Instance.Stop();
         }
 
-        ReleaseFaceCamera();
+        ReleaseCamera();
         SetCutsceneMode(false);
 
         isPlaying = false;
