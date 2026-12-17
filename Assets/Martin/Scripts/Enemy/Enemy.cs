@@ -363,7 +363,10 @@ public abstract class Enemy : EnemyBase
             return;
         }
 
-        if (state == AIState.ReturnHome) return;
+        // Volviendo a casa: puede volver a detectar al jugador, pero solo si los dos están dentro de su zona
+        // (si no, lo perdería otra vez al instante y se quedaría yendo y viniendo).
+        if (state == AIState.ReturnHome &&
+            (FlatDistance(transform.position, Home) > maxChaseDistance || FlatDistance(player.transform.position, Home) > maxChaseDistance)) return;
 
         bool seen = FlatDistanceToPlayer() <= detectionRange && CanSeePlayer();
         if (!seen) { detectionTimer = 0f; return; }
