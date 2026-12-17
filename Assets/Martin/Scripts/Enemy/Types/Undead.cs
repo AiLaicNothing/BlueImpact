@@ -117,8 +117,15 @@ public class Undead : Enemy
         nextConsecutiveTime = Time.time + consecutiveCooldown;
         StopMoving();
 
+        
         if (consecutiveStartVfx != null)
-            SpawnTimedVfx(consecutiveStartVfx, transform.position, transform.rotation, 3f);
+        {
+            Vector3 offset = Vector3.forward;
+            GameObject model = gameObject.transform.Find("Model").gameObject;
+            GameObject effect = Instantiate(consecutiveStartVfx, model.transform.position, transform.rotation, model.transform);
+            Destroy(effect, 3f);
+        }
+            //SpawnTimedVfx(consecutiveStartVfx, transform.position, transform.rotation, 3f);
 
         // 1) Look toward the player.
         if (!string.IsNullOrEmpty(consecutiveAimState)) PlayAnim(consecutiveAimState);
