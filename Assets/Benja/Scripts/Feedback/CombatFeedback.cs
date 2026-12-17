@@ -25,6 +25,24 @@ public static class CombatFeedback
         impulse.GenerateImpulse(force);
     }
 
+    // Sacudida larga (impactos de habilidades): tiembla durante 'duration' y se va apagando.
+    public static void Shake(float force, float duration)
+    {
+        if (!ShakeEnabled || force <= 0f || !InGameplay()) return;
+
+        EnsureImpulse();
+        var def = impulse.ImpulseDefinition;
+        float oldDuration = def.ImpulseDuration;
+        var oldShape = def.ImpulseShape;
+
+        def.ImpulseDuration = Mathf.Max(0.05f, duration);
+        def.ImpulseShape = duration > 0.3f ? CinemachineImpulseDefinition.ImpulseShapes.Rumble : CinemachineImpulseDefinition.ImpulseShapes.Bump;
+        impulse.GenerateImpulse(force);
+
+        def.ImpulseDuration = oldDuration;
+        def.ImpulseShape = oldShape;
+    }
+
     public static void ShakeAnyMode(float force)
     {
         if (!ShakeEnabled || force <= 0f) return;

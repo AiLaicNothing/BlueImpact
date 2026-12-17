@@ -14,6 +14,10 @@ public class SolarDescent_Skill : Skill
     [SerializeField] private bool debug;
     [Header("Impact")]
     [SerializeField] private float impactRadius = 6f;
+    [SerializeField] private float impactShake = 0.7f;
+    [SerializeField] private float impactShakeDuration = 0.5f;
+    [Tooltip("Vibración del mando: grave, aguda, duración.")]
+    [SerializeField] private Vector3 impactRumble = new(0.6f, 0.8f, 0.25f);
     [Header("Vfx")]
     [SerializeField] ParticleSystem vfxFire;
     [SerializeField] GameObject groundShockwavePrefab;
@@ -139,6 +143,9 @@ public class SolarDescent_Skill : Skill
 
     void OnGroundImpact(PlayerControl player, Vector3 targetPoint, Vector3 lockTargetPos)
     {
+        CombatFeedback.Shake(impactShake, impactShakeDuration);
+        CombatFeedback.Rumble(impactRumble.x, impactRumble.y, impactRumble.z);
+
         GameObject vfx2 = Instantiate(groundShockwavePrefab, new Vector3(player.Model.position.x, player.Model.position.y - 0.5f, player.Model.position.z), Quaternion.identity);
 
         Vector3 finalTarget;

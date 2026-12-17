@@ -21,6 +21,12 @@ public class FirstJudgmentSword : MonoBehaviour
     public LayerMask enemyLayer;
     private DamageInfo info;
 
+    [Header("Impact Feedback")]
+    [SerializeField] private float impactShake = 0.8f;
+    [SerializeField] private float impactShakeDuration = 0.6f;
+    [Tooltip("Vibración del mando: grave, aguda, duración.")]
+    [SerializeField] private Vector3 impactRumble = new(0.6f, 0.9f, 0.3f);
+
     [Header("VFX")]
     public GameObject impactSFX;
     public GameObject damageSFX;
@@ -84,6 +90,8 @@ public class FirstJudgmentSword : MonoBehaviour
 
     void CheckGround()
     {
+        if (hasLanded) return;
+
         if (Physics.Raycast(groundCheck.position, Vector3.down, out RaycastHit hit, groundCheckDistance, groundLayer))
         {
             // snap to ground
@@ -97,6 +105,8 @@ public class FirstJudgmentSword : MonoBehaviour
     void Land()
     {
         hasLanded = true;
+        CombatFeedback.Shake(impactShake, impactShakeDuration);
+        CombatFeedback.Rumble(impactRumble.x, impactRumble.y, impactRumble.z);
 
         if (impactSFX != null)
         {
