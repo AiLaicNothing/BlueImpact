@@ -25,7 +25,9 @@ public class SettingsManager : MonoBehaviour
         Instance = this;
         DontDestroyOnLoad(gameObject);
 
-        settingsPath = Path.Combine(Application.persistentDataPath, "settings.json");
+        // El Editor usa su propio archivo: si no, al probar en el Editor (que nunca está en pantalla completa)
+        // se guardaba "fullscreen = false" y la build arrancaba en ventana.
+        settingsPath = Path.Combine(Application.persistentDataPath, Application.isEditor ? "settings_editor.json" : "settings.json");
 
         // ✅ CACHEAR RESOLUCIONES ÚNICAS CON MEJOR REFRESH RATE (MÁXIMA PRIMERO)
         cachedBestResolutions = GetBestResolutionsInternal();
@@ -258,7 +260,8 @@ public class SettingsManager : MonoBehaviour
         if (Screen.width == resolution.width && Screen.height == resolution.height && Screen.fullScreen == v.fullscreen)
             return;
 
-        Screen.SetResolution(resolution.width, resolution.height, v.fullscreen);
+        Screen.SetResolution(resolution.width, resolution.height,
+            v.fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
     }
 
 
