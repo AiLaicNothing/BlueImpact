@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 /// <summary>
 /// Modo de recorrido de la plataforma una vez que llega al último punto de la ruta.
@@ -18,9 +19,8 @@ public enum PlatformLoopMode
 /// tener 2 puntos (A->B) o 10 (A->B->C->D->...), sin tocar código.
 ///
 /// Siempre está en movimiento (no requiere trigger externo para empezar).
-/// Transporta al player parenteandolo temporalmente mientras está encima,
-/// para que el Rigidbody del player (que sobreescribe su propia velocity
-/// cada FixedUpdate) se mueva junto con la plataforma sin pelear con la física.
+/// Transporta al player sumándole a su Rigidbody el mismo desplazamiento que hace
+/// la plataforma en cada paso de física (sin hacerlo hijo, así la cámara no se altera).
 /// </summary>
 [DisallowMultipleComponent]
 public class MovingPlatform : MonoBehaviour
@@ -42,8 +42,9 @@ public class MovingPlatform : MonoBehaviour
     [Header("Transporte de Player")]
     [Tooltip("Tag que debe tener el player para ser arrastrado por la plataforma.")]
     [SerializeField] private string playerTag = "Player";
-    [Tooltip("Si es true, el jugador se parentea a la plataforma (recomendado para Rigidbody con velocity manual).")]
-    [SerializeField] private bool parentPlayerWhileOnTop = true;
+    [Tooltip("Si es true, el jugador se mueve junto con la plataforma mientras está encima.")]
+    [FormerlySerializedAs("parentPlayerWhileOnTop")]
+    [SerializeField] private bool carryPlayerWhileOnTop = true;
 
     [Header("Audio")]
     [Tooltip("AudioSource 3D en la plataforma. El loop suena mientras se mueve.")]
@@ -62,26 +63,28 @@ public class MovingPlatform : MonoBehaviour
     private float waitTimer;
     private Rigidbody platformRb;
 
-    private readonly HashSet<Transform> ridingPlayers = new HashSet<Transform>();
-    private readonly Dictionary<Transform, Transform> originalParents = new Dictionary<Transform, Transform>();
+    // Cuántos colliders del player están dentro (el player puede tener varios).
+    private readonly Dictionary<Rigidbody, int> riders = new Dictionary<Rigidbody, int>();
 
     public bool IsMoving => isMoving;
 
     private void Awake()
     {
+        // Rigidbody cinemático con interpolación: la plataforma se mueve en pasos de física (50 por segundo)
+        // y la interpolación la dibuja suave en cada frame. Sin esto se ve a tirones.
         platformRb = GetComponent<Rigidbody>();
+        if (platformRb == null) platformRb = gameObject.AddComponent<Rigidbody>();
 
-        if (platformRb != null)
-        {
-            // Una plataforma cinemática se mueve por MovePosition sin que la física externa la empuje.
-            platformRb.isKinematic = true;
-        }
+        platformRb.isKinematic = true;
+        platformRb.useGravity = false;
+        platformRb.interpolation = RigidbodyInterpolation.Interpolate;
 
         if (waypoints.Count > 0)
         {
             startWaypointIndex = Mathf.Clamp(startWaypointIndex, 0, waypoints.Count - 1);
             currentIndex = startWaypointIndex;
             transform.position = waypoints[currentIndex].position;
+            platformRb.position = transform.position;
         }
 
         isMoving = startMovingOnAwake && waypoints.Count >= 2;
@@ -143,6 +146,8 @@ public class MovingPlatform : MonoBehaviour
         else
             transform.position = newPos;
 
+        CarryRiders(newPos - currentPos);
+
         if (Vector3.Distance(newPos, targetPos) <= 0.001f)
         {
             currentIndex = targetIndex;
@@ -201,59 +206,42 @@ public class MovingPlatform : MonoBehaviour
     }
 
     //===================================================================================
-    //=====================      TRANSPORTE DE PLAYER (parenting)     ===================
+    //=====================          TRANSPORTE DE PLAYER             ===================
     //===================================================================================
 
-    //private void OnCollisionEnter(Collision collision)
-    //{
-    //    TryAttachPlayer(collision.transform);
-    //}
-
-    //private void OnCollisionExit(Collision collision)
-    //{
-    //    TryDetachPlayer(collision.transform);
-    //}
-
-    // Si tu plataforma usa un Collider "isTrigger" en vez de colisión sólida normal
-    // (por ejemplo un trigger extra arriba de la plataforma para detectar al player),
-    // estos también funcionan:
+    // Usa un Collider "isTrigger" arriba de la plataforma para detectar al player.
     private void OnTriggerEnter(Collider other)
     {
-        TryAttachPlayer(other.transform);
+        Rigidbody rb = GetPlayerBody(other);
+        if (rb == null || !carryPlayerWhileOnTop) return;
+        riders.TryGetValue(rb, out int count);
+        riders[rb] = count + 1;
     }
 
     private void OnTriggerExit(Collider other)
     {
-        TryDetachPlayer(other.transform);
+        Rigidbody rb = GetPlayerBody(other);
+        if (rb == null || !riders.TryGetValue(rb, out int count)) return;
+        if (count <= 1) riders.Remove(rb);
+        else riders[rb] = count - 1;
     }
 
-    private void TryAttachPlayer(Transform t)
-    {
-        if (!parentPlayerWhileOnTop) return;
-        if (t == null || !t.CompareTag(playerTag)) return;
-        if (ridingPlayers.Contains(t)) return;
+    private void OnDisable() => riders.Clear();
 
-        ridingPlayers.Add(t);
-        originalParents[t] = t.parent;
-        t.SetParent(transform, true);
+    private Rigidbody GetPlayerBody(Collider other)
+    {
+        Rigidbody rb = other.attachedRigidbody;
+        if (rb == null) return null;
+        return other.CompareTag(playerTag) || rb.CompareTag(playerTag) ? rb : null;
     }
 
-    private void TryDetachPlayer(Transform t)
+    // Mismo desplazamiento que la plataforma, en el mismo paso de física.
+    private void CarryRiders(Vector3 delta)
     {
-        if (t == null) return;
-        if (!ridingPlayers.Contains(t)) return;
+        if (delta.sqrMagnitude <= 0f || riders.Count == 0) return;
 
-        ridingPlayers.Remove(t);
-
-        if (originalParents.TryGetValue(t, out Transform originalParent))
-        {
-            t.SetParent(originalParent, true);
-            originalParents.Remove(t);
-        }
-        else
-        {
-            t.SetParent(null, true);
-        }
+        foreach (Rigidbody rb in riders.Keys)
+            if (rb != null && rb.gameObject.activeInHierarchy) rb.position += delta;
     }
 
     //===================================================================================
