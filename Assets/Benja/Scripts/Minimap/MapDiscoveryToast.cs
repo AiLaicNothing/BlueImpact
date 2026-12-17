@@ -33,7 +33,20 @@ public class MapDiscoveryToast : MonoBehaviour
         MinimapPanel_UI.MarkPendingReveal(checkpoint.checkpointID);
 
         string zoneName = string.IsNullOrEmpty(zone.displayName) ? zone.sceneName : zone.displayName;
-        string header = firstInZone ? $"¡Nueva zona en el mapa: {zoneName}!" : "¡El mapa se actualizó!";
+        ShowToast(panel, firstInZone ? $"¡Nueva zona en el mapa: {zoneName}!" : "¡El mapa se actualizó!");
+    }
+
+    // Llamar cuando el jugador entra por primera vez a una zona que se descubre al entrar.
+    public static void NotifyArea(MapZoneData zone, MinimapPanel_UI panel)
+    {
+        if (zone == null || panel == null) return;
+
+        string zoneName = string.IsNullOrEmpty(zone.displayName) ? zone.sceneName : zone.displayName;
+        ShowToast(panel, $"¡Nueva zona en el mapa: {zoneName}!");
+    }
+
+    private static void ShowToast(MinimapPanel_UI panel, string header)
+    {
         string hint = "Abre el Journal con {Journal} y revisa el Mapa";
 
         if (InputTextFormatter.Instance != null) hint = InputTextFormatter.Instance.Format(hint);

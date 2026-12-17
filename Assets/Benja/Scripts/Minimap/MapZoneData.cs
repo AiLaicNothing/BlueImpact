@@ -34,12 +34,34 @@ public class MapZoneData : ScriptableObject
 
     [Header("Pisos (niveles con varias alturas: un MapZoneData por piso)")]
     public bool useFloor;
+    [Tooltip("Se descubre entero la primera vez que el jugador entra (para pisos o zonas sin checkpoint).")]
+    public bool revealOnEnter;
     [Tooltip("Altura del suelo de este piso. Lo que esté más abajo no sale en la foto.")]
     public float floorBottom;
     [Tooltip("Altura del techo de este piso. Lo que esté más arriba no sale en la foto.")]
     public float floorTop = 10f;
 
-    public bool InFloor(float y) => !useFloor || (y >= floorBottom - 1f && y <= floorTop);
+    [Tooltip("Bloques que forman este piso (rutas en la jerarquía). Se llena con 'Piso desde la selección'. Vacío = se usa solo la altura.")]
+    public List<string> floorObjects = new();
+    [HideInInspector] public List<Bounds> floorVolumes = new();
+
+    public bool HasFloorObjects => useFloor && floorObjects.Count > 0;
+
+    public bool InFloor(Vector3 position)
+    {
+        if (!useFloor) return true;
+        if (floorVolumes.Count == 0) return position.y >= floorBottom - 1f && position.y <= floorTop;
+
+        foreach (Bounds volume in floorVolumes)
+        {
+            Bounds padded = volume;
+            padded.Expand(new Vector3(1f, 2f, 1f));
+            if (padded.Contains(position)) return true;
+        }
+
+        return false;
+    }
+
     public bool InFloor(Bounds bounds) => !useFloor || (bounds.max.y >= floorBottom && bounds.min.y <= floorTop);
 
     [Header("Cada checkpoint descubierto revela un círculo alrededor suyo")]
@@ -84,6 +106,6 @@ public class MapZoneData : ScriptableObject
 
         if (position.x < min.x || position.x > max.x || position.z < min.z || position.z > max.z) return false;
 
-        return useFloor ? InFloor(position.y) : position.y >= min.y - 10f && position.y <= max.y + 10f;
+        return useFloor ? InFloor(position) : position.y >= min.y - 10f && position.y <= max.y + 10f;
     }
 }

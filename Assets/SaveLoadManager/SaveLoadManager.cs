@@ -122,6 +122,11 @@ public class SaveLoadManager : MonoBehaviour
                 Checkpoint cp = (Checkpoint)value;
                 data.currentCheckpointID = cp != null ? cp.Data.checkpointID : "";
                 break;
+            case "visitedMapAreas":
+                var areaSet = (System.Collections.Generic.HashSet<string>)value;
+                data.visitedMapAreas.Clear();
+                data.visitedMapAreas.AddRange(areaSet);
+                break;
             case "levelKills":
                 data.levelKills = (System.Collections.Generic.List<LevelKillsSavedEntry>)value;
                 break;

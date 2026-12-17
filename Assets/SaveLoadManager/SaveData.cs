@@ -39,6 +39,7 @@ public class SaveData
 
     public bool gameCreated;
     public List<LevelKillsSavedEntry> levelKills = new();
+    public List<string> visitedMapAreas = new();
 }
 
 // Kills permanentes por nivel. Lista (no Dictionary) porque JsonUtility no serializa diccionarios.

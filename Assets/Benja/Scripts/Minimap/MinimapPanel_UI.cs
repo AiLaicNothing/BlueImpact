@@ -217,7 +217,7 @@ public class MinimapPanel_UI : MonoBehaviour
         bool animate = BuildFog(zone);
         BuildIcons(zone);
         PlacePlayer(zone);
-        UpdateProgress(floors);
+        UpdateProgress(floors, zone);
 
         if (animate && isActiveAndEnabled) revealRoutine = StartCoroutine(RevealRoutine(zone));
         else ComposeFog(1f);
@@ -366,58 +366,92 @@ public class MinimapPanel_UI : MonoBehaviour
     // Progreso (de toda la zona, con todos sus pisos)
     // =========================
 
-    private void UpdateProgress(List<MapZoneData> floors)
+    private struct Tally
     {
-        int checkpointsFound = 0, checkpointsTotal = 0;
-        int pointsFound = 0, pointsTotal = 0;
-        int skillsFound = 0, skillsTotal = 0;
-        int upgradesFound = 0, upgradesTotal = 0;
+        public int checkpointsFound, checkpointsTotal;
+        public int skillsFound, skillsTotal;
+        public int upgradesFound, upgradesTotal;
+        public bool discovered;
 
-        foreach (MapZoneData zone in floors)
+        // Sin nada que contar: 100% solo si ya se descubrió.
+        public int Percent
         {
+            get
+            {
+                int total = checkpointsTotal + upgradesTotal + skillsTotal;
+                int found = checkpointsFound + upgradesFound + skillsFound;
+                if (total == 0) return discovered ? 100 : 0;
+                return Mathf.RoundToInt(100f * found / total);
+            }
+        }
+    }
+
+    private Tally Count(IEnumerable<MapZoneData> zonesToCount)
+    {
+        var t = new Tally();
+
+        foreach (MapZoneData zone in zonesToCount)
+        {
+            t.discovered |= HasDiscoveredRegion(zone);
+
             foreach (MapZoneData.Region region in zone.regions)
             {
                 if (region == null || region.checkpoint == null) continue;
 
-                checkpointsTotal++;
-                pointsTotal += region.checkpoint.upgradePointsReward;
+                t.checkpointsTotal++;
 
                 if (!IsDiscovered(region)) continue;
-                checkpointsFound++;
-                pointsFound += region.checkpoint.upgradePointsReward;
+                t.checkpointsFound++;
             }
 
             foreach (MapZoneData.UpgradeCollectible upgrade in zone.upgradePickups)
             {
                 if (upgrade == null || upgrade.pickup == null) continue;
 
-                upgradesTotal++;
-                pointsTotal += upgrade.points;
+                t.upgradesTotal++;
                 if (!IsCollected(upgrade.pickup)) continue;
-                upgradesFound++;
-                pointsFound += upgrade.points;
+                t.upgradesFound++;
             }
 
             foreach (Pickup_Data skill in zone.skillPickups)
             {
                 if (skill == null) continue;
 
-                skillsTotal++;
-                if (IsCollected(skill)) skillsFound++;
+                t.skillsTotal++;
+                if (IsCollected(skill)) t.skillsFound++;
             }
         }
 
-        SetRow(checkpointsText, "Checkpoints", checkpointsFound, checkpointsTotal);
-        SetRow(upgradePointsText, "Puntos de mejora", pointsFound, pointsTotal);
-        SetRow(skillsText, "Habilidades", skillsFound, skillsTotal);
+        return t;
+    }
 
-        if (completionText != null)
-        {
-            int total = checkpointsTotal + upgradesTotal + skillsTotal;
-            int found = checkpointsFound + upgradesFound + skillsFound;
-            int percent = total > 0 ? Mathf.RoundToInt(100f * found / total) : 100;
-            completionText.text = $"Zona completada: <b>{percent}%</b>";
-        }
+    // Con pisos: las filas son del piso elegido y abajo sale el total del nivel.
+    private void UpdateProgress(List<MapZoneData> floors, MapZoneData current)
+    {
+        bool byFloor = floors.Count > 1;
+        Tally shown = Count(byFloor ? new[] { current } : floors);
+
+        SetRow(checkpointsText, "Checkpoints", shown.checkpointsFound, shown.checkpointsTotal);
+        SetRow(upgradePointsText, "Altares de mejora", shown.upgradesFound, shown.upgradesTotal);
+        SetRow(skillsText, "Habilidades", shown.skillsFound, shown.skillsTotal);
+
+        string floorName = FloorLabel(current, floors.IndexOf(current));
+        TextMeshProUGUI progressTitle = ProgressTitle();
+        if (progressTitle != null)
+            progressTitle.text = byFloor ? $"Progreso: {floorName}" : "Progreso de la zona";
+
+        if (completionText == null) return;
+
+        completionText.text = byFloor
+            ? $"{floorName}: <b>{shown.Percent}%</b>   ·   Nivel: <b>{Count(floors).Percent}%</b>"
+            : $"Zona completada: <b>{shown.Percent}%</b>";
+    }
+
+    private TextMeshProUGUI ProgressTitle()
+    {
+        Transform parent = checkpointsText != null ? checkpointsText.transform.parent : null;
+        Transform title = parent != null ? parent.Find("Title") : null;
+        return title != null ? title.GetComponent<TextMeshProUGUI>() : null;
     }
 
     private static void SetRow(TextMeshProUGUI text, string label, int found, int total)
@@ -455,6 +489,8 @@ public class MinimapPanel_UI : MonoBehaviour
 
     private bool HasPendingReveal(MapZoneData zone)
     {
+        if (MapExploration.IsPending(zone)) return true;
+
         foreach (MapZoneData.Region region in zone.regions)
             if (IsPending(region)) return true;
 
@@ -463,6 +499,8 @@ public class MinimapPanel_UI : MonoBehaviour
 
     private bool HasDiscoveredRegion(MapZoneData zone)
     {
+        if (MapExploration.IsVisited(zone)) return true;
+
         foreach (MapZoneData.Region region in zone.regions)
             if (IsDiscovered(region)) return true;
 
@@ -573,6 +611,11 @@ public class MinimapPanel_UI : MonoBehaviour
             regions.Add((region, isNew, center, shape, reach));
         }
 
+        // Zonas que se descubren al entrar: todo el mapa a la vez, desde el centro hacia afuera.
+        bool areaKnown = MapExploration.IsVisited(zone);
+        bool areaNew = MapExploration.IsPending(zone);
+        anyNew |= areaNew;
+
         for (int y = 0; y < height; y++)
         {
             float v = -fogOverflow + (y + 0.5f) / height * span;
@@ -620,6 +663,13 @@ public class MinimapPanel_UI : MonoBehaviour
                     float spread = Mathf.Clamp01(Vector2.Distance(point, r.center) / r.reach * 0.75f + c * 0.25f);
                     order = Mathf.Min(order, spread);
                 }
+
+                if (areaKnown && areaNew)
+                {
+                    fresh = 1f;
+                    order = Mathf.Min(order, Mathf.Clamp01(Vector2.Distance(new Vector2(u, v), new Vector2(0.5f, 0.5f)) * 0.9f + c * 0.25f));
+                }
+                else if (areaKnown) known = 1f;
 
                 baseReveal[index] = known;
                 newReveal[index] = fresh;
@@ -691,6 +741,7 @@ public class MinimapPanel_UI : MonoBehaviour
 
         foreach (MapZoneData.Region region in zone.regions)
             if (region != null && region.checkpoint != null) pendingReveal.Remove(region.checkpoint.checkpointID);
+        MapExploration.ClearPending(zone);
 
         revealRoutine = null;
     }
