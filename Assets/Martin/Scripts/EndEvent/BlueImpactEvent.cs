@@ -416,9 +416,6 @@ public class BlueImpactEvent : MonoBehaviour
         yield return new WaitForSecondsRealtime(wait);
 
         cinematic.activeVideo(false);
-        cinematic.ContinueVideo(true);
-
-        yield return new WaitForSecondsRealtime(continueScreenDelay);
 
         Debug.Log("[BlueImpact] Final terminado, volviendo al menu");
 

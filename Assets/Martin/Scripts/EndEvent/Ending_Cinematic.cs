@@ -36,7 +36,6 @@ public class Ending_Cinematic : MonoBehaviour
 
     [SerializeField] private GameObject panel;
     [SerializeField] private GameObject video;
-    [SerializeField] private GameObject continueScreen;
     [SerializeField] private RawImage videoScreen;
     [SerializeField] private VideoPlayer videoPlayer;
 
@@ -78,11 +77,6 @@ public class Ending_Cinematic : MonoBehaviour
     public void activeVideo(bool state)
     {
         if (video != null) video.SetActive(state);
-    }
-
-    public void ContinueVideo(bool state)
-    {
-        if (continueScreen != null) continueScreen.SetActive(state);
     }
 
     // Cinematica original: elige el video solo por personaje

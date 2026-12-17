@@ -471,9 +471,6 @@ public class BossEvent : MonoBehaviour
         yield return new WaitForSeconds(wait);
 
         ending.activeVideo(false);
-        ending.ContinueVideo(true);
-
-        yield return new WaitForSeconds(6f);
 
         Debug.Log("[BossEvent] Volviendo al menu");
         SceneLoaderManager.Instance.LoadSceneNormal("menu");
