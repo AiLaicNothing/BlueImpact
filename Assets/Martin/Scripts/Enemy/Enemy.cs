@@ -6,6 +6,7 @@ using UnityEngine.AI;
 
 public abstract class Enemy : EnemyBase
 {
+
     public enum AIState { Idle, Patrol, ReturnHome, Combat, Action }
 
     // Animation event ids (send them with EnemyAnimationEvents or AnimEvent(string)).
@@ -42,6 +43,25 @@ public abstract class Enemy : EnemyBase
     [Min(0.1f)][SerializeField] protected float maxPathAge = 1f;
     [Min(0.05f)][SerializeField] protected float cornerReachDistance = 0.35f;
     [Min(0f)][SerializeField] protected float stoppingDistance = 0.15f;
+
+    [Header("Stairs & Slopes")]
+    [Tooltip("Lift the body over steps and up ramps while walking. Needed because movement is Rigidbody-driven (no NavMeshAgent).")]
+    [SerializeField] protected bool climbStepsAndSlopes = true;
+    [Tooltip("Tallest step the enemy can walk up (meters). Should match the NavMesh agent Step Height.")]
+    [Min(0f)][SerializeField] protected float maxStepHeight = 0.45f;
+    [Tooltip("How far down it keeps glued to the ground when walking down stairs / ramps.")]
+    [Min(0f)][SerializeField] protected float maxStepDown = 0.25f;
+    [Tooltip("Steepest walkable surface, degrees. Should match the NavMesh agent Max Slope.")]
+    [Range(0f, 89f)][SerializeField] protected float maxWalkableSlope = 45f;
+    [Tooltip("How far ahead of the collider edge to look for the next step.")]
+    [Min(0.01f)][SerializeField] protected float stepProbeDistance = 0.25f;
+    [Tooltip("How fast the body is lifted / lowered to the ground height. Higher = snappier.")]
+    [Min(0.1f)][SerializeField] protected float stepResponsiveness = 14f;
+    [Min(0.1f)][SerializeField] protected float maxStepClimbSpeed = 6f;
+    [Tooltip("Keeps moving this long after the ground check fails (step edges, ramp crests).")]
+    [Min(0f)][SerializeField] protected float groundedGraceTime = 0.15f;
+    [Tooltip("Give the collider a frictionless material at runtime if it has none (friction stalls Rigidbodies on ramps). Braking is done in code.")]
+    [SerializeField] protected bool useFrictionlessMaterial = true;
 
     [Header("Separation (optional, keeps enemies from stacking)")]
     [Tooltip("Layer(s) of other enemies. Leave empty to disable.")]
@@ -126,6 +146,11 @@ public abstract class Enemy : EnemyBase
     private Vector3 manualVelocity;
     private Vector3 lastDesiredVelocity;
 
+    // Stairs & slopes
+    private Collider bodyCollider;
+    private float lastGroundedTime = -999f;
+    private static PhysicsMaterial frictionlessMaterial;
+
     // Facing
     private Vector3 desiredFacing;
     private bool facingLocked;
@@ -203,6 +228,23 @@ public abstract class Enemy : EnemyBase
                 ~RigidbodyConstraints.FreezeRotationY;
         }
 
+        bodyCollider = FindBodyCollider();
+        if (useFrictionlessMaterial && bodyCollider != null && bodyCollider.sharedMaterial == null)
+        {
+            if (frictionlessMaterial == null)
+            {
+                frictionlessMaterial = new PhysicsMaterial("EnemyFrictionless")
+                {
+                    dynamicFriction = 0f,
+                    staticFriction = 0f,
+                    frictionCombine = PhysicsMaterialCombine.Minimum,
+                    bounciness = 0f,
+                    bounceCombine = PhysicsMaterialCombine.Minimum
+                };
+            }
+            bodyCollider.sharedMaterial = frictionlessMaterial;
+        }
+
         // A freshly added component has "What Is Ground = Nothing": the enemy would never be
         // grounded, never move and never turn (only spin). Fall back to every layer but its own.
         if (whatIsGround.value == 0)
@@ -276,6 +318,9 @@ public abstract class Enemy : EnemyBase
 
         if (isInReaction || isStunned || isStaggered) return;
 
+        // Ground walkers only (a hovering FlyingGolem keeps its own height).
+        if (climbStepsAndSlopes && isGroundEnemy && CanDriveMovement()) ApplyStepAndSlope(lastDesiredVelocity);
+
         // Turn toward the target even if the ground check fails for a frame.
         ApplyFacing(CanDriveMovement() ? lastDesiredVelocity : Vector3.zero);
     }
@@ -337,11 +382,114 @@ public abstract class Enemy : EnemyBase
     // Works without a groundCheck child (uses the Rigidbody position).
     protected override void CheckGround()
     {
-        if (groundCheck != null) { base.CheckGround(); return; }
+        if (groundCheck != null) base.CheckGround();
+        else
+        {
+            Vector3 origin = (rb != null ? rb.position : transform.position) + Vector3.up * 0.1f;
+            isGrounded = Physics.Raycast(origin, Vector3.down, groundCheckDistance + 0.1f,
+                whatIsGround, QueryTriggerInteraction.Ignore);
+        }
 
-        Vector3 origin = (rb != null ? rb.position : transform.position) + Vector3.up * 0.1f;
-        isGrounded = Physics.Raycast(origin, Vector3.down, groundCheckDistance + 0.1f,
-            whatIsGround, QueryTriggerInteraction.Ignore);
+        if (isGrounded) lastGroundedTime = Time.time;
+    }
+
+    // A single centre ray misses the ground on step edges and ramp crests for a frame or two.
+    // Without this grace the base class stops driving the Rigidbody and the enemy stalls there.
+    protected override bool CanDriveMovement()
+    {
+        if (!isGroundEnemy || isGrounded) return true;
+        return Time.time - lastGroundedTime <= groundedGraceTime;
+    }
+
+    // ================================================================
+    // STAIRS & SLOPES
+    // ================================================================
+
+    private Collider FindBodyCollider()
+    {
+        foreach (Collider c in GetComponents<Collider>())
+            if (c != null && !c.isTrigger) return c;
+        foreach (Collider c in GetComponentsInChildren<Collider>())
+            if (c != null && !c.isTrigger && c.attachedRigidbody == rb) return c;
+        return null;
+    }
+
+    private float FeetY => bodyCollider != null ? bodyCollider.bounds.min.y : rb.position.y;
+
+    private float BodyRadius
+    {
+        get
+        {
+            if (bodyCollider == null) return 0.4f;
+            Vector3 e = bodyCollider.bounds.extents;
+            return Mathf.Max(0.05f, Mathf.Min(e.x, e.z));
+        }
+    }
+
+    /// <summary>
+    /// The base class only sets horizontal velocity, so a Rigidbody walks into a step riser or
+    /// the start of a ramp and stops. Probe the ground ahead and drive the vertical velocity so
+    /// the feet follow it (up steps / ramps) and stay glued to it (down steps / ramps).
+    /// </summary>
+    private void ApplyStepAndSlope(Vector3 desiredVelocity)
+    {
+        if (rb == null || rb.isKinematic) return;
+
+        Vector3 moveDir = Flat(desiredVelocity);
+        if (moveDir.sqrMagnitude < 0.01f) return; // Standing still: let gravity do its job.
+        moveDir.Normalize();
+
+        float feetY = FeetY;
+        Vector3 flatPos = Flat(rb.position);
+        float radius = BodyRadius;
+        float rayLength = maxStepHeight + maxStepDown + 0.05f;
+        float minNormalY = Mathf.Cos(maxWalkableSlope * Mathf.Deg2Rad);
+
+        // Highest walkable ground just ahead (centre + both sides, so the edge of a step is found).
+        Vector3 side = Vector3.Cross(Vector3.up, moveDir) * (radius * 0.7f);
+        float ahead = radius + stepProbeDistance;
+        bool found = false;
+        float targetY = float.MinValue;
+
+        for (int i = -1; i <= 1; i++)
+        {
+            Vector3 origin = flatPos + moveDir * ahead + side * i;
+            origin.y = feetY + maxStepHeight + 0.05f;
+
+            if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit, rayLength, whatIsGround, QueryTriggerInteraction.Ignore)) continue;
+            if (hit.collider != null && hit.collider.attachedRigidbody == rb) continue;
+            if (hit.normal.y < minNormalY) continue; // Wall / too steep.
+
+            found = true;
+            targetY = Mathf.Max(targetY, hit.point.y);
+        }
+
+        // Nothing ahead (ledge, gap): only keep contact with the ground right below.
+        if (!found)
+        {
+            Vector3 origin = flatPos; origin.y = feetY + 0.1f;
+            if (!Physics.Raycast(origin, Vector3.down, out RaycastHit below, maxStepDown + 0.1f, whatIsGround, QueryTriggerInteraction.Ignore)) return;
+            targetY = below.point.y;
+        }
+
+        float gap = targetY - feetY;
+        Vector3 v = rb.linearVelocity;
+
+        if (gap > 0.01f)
+        {
+            // Step / ramp up.
+            float climb = Mathf.Min(gap * stepResponsiveness, maxStepClimbSpeed);
+            if (v.y < climb) v.y = climb;
+        }
+        else if (gap < -0.02f && isGrounded && v.y <= 0.5f)
+        {
+            // Step / ramp down: follow the ground instead of skipping off it.
+            float descend = Mathf.Max(gap * stepResponsiveness, -maxStepClimbSpeed);
+            if (v.y > descend) v.y = descend;
+        }
+        else return;
+
+        rb.linearVelocity = v;
     }
 
     // ================================================================
@@ -948,3 +1096,4 @@ public abstract class Enemy : EnemyBase
         }
     }
 }
+
