@@ -26,6 +26,11 @@ public class FinalSwordPrefab : MonoBehaviour
     [SerializeField] Vector3 lastCenter;
     [SerializeField] Vector3 lastRadius;
     [SerializeField] Quaternion lastRot;
+    [Header("Impact Feedback")]
+    [SerializeField] private float impactShake = 1.2f;
+    [SerializeField] private float impactShakeDuration = 1f;
+    [Tooltip("Vibración del mando: grave, aguda, duración.")]
+    [SerializeField] private Vector3 impactRumble = new(0.9f, 1f, 0.45f);
     [Header("Layer")]
     public LayerMask enemyLayer;
     
@@ -71,6 +76,8 @@ public class FinalSwordPrefab : MonoBehaviour
         GameObject explotionVfx = Instantiate(explotionPrefab , swordVfx.transform.position,
             new Quaternion(explotionPrefab.transform.rotation.x, transform.rotation.y, explotionPrefab.transform.rotation.z, transform.rotation.w));
         Destroy(explotionVfx, 3);
+        CombatFeedback.Shake(impactShake, impactShakeDuration);
+        CombatFeedback.Rumble(impactRumble.x, impactRumble.y, impactRumble.z);
 
         ChangeDmgInfo(player, targetPoint, hitData);
         DoDmg(dmgRadius + extraRadius, explotionVfx.transform.position + new Vector3(0,offSet.y,0),

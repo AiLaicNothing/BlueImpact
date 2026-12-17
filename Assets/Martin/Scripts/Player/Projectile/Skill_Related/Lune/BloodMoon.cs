@@ -32,6 +32,12 @@ public class BloodMoon : MonoBehaviour
 
     [SerializeField] private LayerMask enemyLayer;
 
+    [Header("Impact Feedback")]
+    [SerializeField] private float impactShake = 0.9f;
+    [SerializeField] private float impactShakeDuration = 0.8f;
+    [Tooltip("Vibración del mando: grave, aguda, duración.")]
+    [SerializeField] private Vector3 impactRumble = new(0.7f, 1f, 0.35f);
+
     private HitData hitData;
     private PlayerControl player;
     private bool hasLanded;
@@ -121,6 +127,8 @@ public class BloodMoon : MonoBehaviour
     void Land()
     {
         hasLanded = true;
+        CombatFeedback.Shake(impactShake, impactShakeDuration);
+        CombatFeedback.Rumble(impactRumble.x, impactRumble.y, impactRumble.z);
         DealDamage();
         // stop movement
         rb.linearVelocity = Vector3.zero;
