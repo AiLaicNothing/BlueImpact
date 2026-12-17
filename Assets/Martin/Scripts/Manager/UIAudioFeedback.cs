@@ -84,7 +84,7 @@ public class UIAudioFeedback : MonoBehaviour
         if (hits.Count > 0)
         {
             Selectable selectable = hits[0].gameObject.GetComponentInParent<Selectable>();
-            if (selectable != null && selectable.IsInteractable()) hovered = selectable.gameObject;
+            if (selectable != null && selectable.IsInteractable() && !IsWorldSpace(selectable)) hovered = selectable.gameObject;
         }
 
         if (hovered != lastHovered)
@@ -94,6 +94,13 @@ public class UIAudioFeedback : MonoBehaviour
         }
 
         if (hovered != null && pointer.press.wasPressedThisFrame) Play(clickSound);
+    }
+
+    // Las barras de vida de los enemigos son Sliders en un Canvas del mundo: no son botones.
+    private static bool IsWorldSpace(Selectable selectable)
+    {
+        Canvas canvas = selectable.GetComponentInParent<Canvas>();
+        return canvas != null && canvas.rootCanvas.renderMode == RenderMode.WorldSpace;
     }
 
     // Los botones que ya tienen un Event Trigger de "Pointer Enter" suenan solos; así no suena doble.
